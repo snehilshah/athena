@@ -8,9 +8,11 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "chess>=1.11.2",
+    "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "rich>=15.0.0",
     "typer>=0.29.3",
+    "uvicorn>=0.55.0",
 ]
 
 [project.scripts]

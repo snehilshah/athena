@@ -44,7 +44,7 @@ def doctor() -> None:
     try:
         with Engine() as e:
             name = e._engine.id.get("name", "?")
-        rows.append(("Stockfish", True, f"{name} ({s.threads} threads, {s.hash_mb} MB hash)"))
+        rows.append(("Stockfish", True, f"{name} ({s.threads} threads, {s.hash_mb} MB hash) — {s.stockfish_path}"))
     except Exception as ex:  # noqa: BLE001
         rows.append(("Stockfish", False, str(ex)))
     n = len(list(s.syzygy_dir.glob("*.rtbw"))) if s.syzygy_dir.exists() else 0
@@ -210,6 +210,21 @@ def explain(fen: str = typer.Argument(..., help="Position (FEN) before the move"
     e = explain_move(board, mv, before, after, ply=(board.fullmove_number - 1) * 2 + (0 if board.turn else 1) + 1)
     label = f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}..."
     _print_move(MoveReview(0, board.turn, label, board.fen(), mv.uci(), "", e))
+
+
+@app.command()
+def serve(port: int = typer.Option(8765), open_browser: bool = typer.Option(True, "--open/--no-open")) -> None:
+    """Start the web interface on http://127.0.0.1:PORT"""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    url = f"http://127.0.0.1:{port}"
+    con.print(f"Athena running at [bold]{url}[/]  (Ctrl-C to stop)")
+    if open_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run("athena.api:app", host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":

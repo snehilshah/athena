@@ -1,0 +1,33 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/600.css'
+import './index.css'
+import { AppShell, SECTIONS } from '@/components/AppShell'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ComingSoon } from '@/pages/ComingSoon'
+import { ReviewPage } from '@/pages/Review'
+
+const soon = SECTIONS.flatMap((g) => g.items).filter((s) => s.soon)
+
+const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    children: [
+      { index: true, element: <Navigate to="/review" replace /> },
+      { path: 'review', element: <ReviewPage /> },
+      { path: 'review/:gameId', element: <ReviewPage /> },
+      ...soon.map((s) => ({ path: s.path.slice(1), element: <ComingSoon section={s} /> })),
+      { path: '*', element: <Navigate to="/review" replace /> },
+    ],
+  },
+])
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <TooltipProvider>
+      <RouterProvider router={router} />
+    </TooltipProvider>
+  </StrictMode>,
+)

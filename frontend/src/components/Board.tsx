@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { Chessground } from '@lichess-org/chessground'
+import type { Api } from '@lichess-org/chessground/api'
+import type { DrawShape } from '@lichess-org/chessground/draw'
+import type { Key } from '@lichess-org/chessground/types'
+import '@lichess-org/chessground/assets/chessground.base.css'
+import '@lichess-org/chessground/assets/chessground.cburnett.css'
+
+interface Props {
+  fen: string
+  orientation: 'white' | 'black'
+  lastMove?: [Key, Key]
+  shapes: DrawShape[]
+  check: boolean
+}
+
+// Arrow colours: the Gruvbox accents (same in both themes so arrows read the same way).
+const BRUSHES = {
+  green: { key: 'g', color: '#98971a', opacity: 0.85, lineWidth: 10 },
+  red: { key: 'r', color: '#cc241d', opacity: 0.85, lineWidth: 10 },
+  blue: { key: 'b', color: '#458588', opacity: 0.85, lineWidth: 10 },
+  yellow: { key: 'y', color: '#d79921', opacity: 0.85, lineWidth: 10 },
+  orange: { key: 'o', color: '#d65d0e', opacity: 0.85, lineWidth: 10 },
+  paleBlue: { key: 'pb', color: '#458588', opacity: 0.45, lineWidth: 15 },
+}
+
+/** Read-only board (Lichess's chessground). Moving pieces comes later with "what if" exploration. */
+export function Board({ fen, orientation, lastMove, shapes, check }: Props) {
+  const el = useRef<HTMLDivElement>(null)
+  const cg = useRef<Api | null>(null)
+
+  useEffect(() => {
+    if (!el.current) return
+    cg.current = Chessground(el.current, {
+      viewOnly: true,
+      coordinates: true,
+      animation: { enabled: true, duration: 180 },
+      drawable: { enabled: false, visible: true, brushes: BRUSHES },
+    })
+    return () => cg.current?.destroy()
+  }, [])
+
+  useEffect(() => {
+    cg.current?.set({ fen, orientation, lastMove, check, turnColor: fen.split(' ')[1] === 'b' ? 'black' : 'white' })
+    cg.current?.setAutoShapes(shapes)
+  }, [fen, orientation, lastMove, shapes, check])
+
+  return (
+    <div className="aspect-square w-full">
+      <div ref={el} className="size-full" />
+    </div>
+  )
+}
