@@ -1,5 +1,6 @@
-import type { MoveReview } from '@/api'
+import type { MoveExplanation } from '@/api'
 import { playLine } from '@/chess'
+import { FlaskConical } from 'lucide-react'
 import { JUDGEMENT } from '@/judgement'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,10 +15,13 @@ export interface Preview {
 }
 
 interface Props {
-  m: MoveReview | null
+  m: MoveExplanation | null
   you: 'white' | 'black' | null
   preview: Preview | null
   onPreview: (p: Preview | null) => void
+  /** Offer "try a different move here" (opens the position before this move in Explore). */
+  onTryInstead?: () => void
+  emptyText?: string
 }
 
 function Line({ title, base, ucis, preview, onPreview }: {
@@ -53,9 +57,9 @@ function WinBar({ v }: { v: number }) {
 }
 
 /** Why the eval changed on the selected move. Every sentence comes from engine lines + code-checked facts. */
-export function Explanation({ m, you, preview, onPreview }: Props) {
+export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyText }: Props) {
   if (!m) {
-    return <p className="p-4 text-sm text-muted-foreground">Step to a move (→) to see why it was good or bad.</p>
+    return <p className="p-4 text-sm text-muted-foreground">{emptyText ?? 'Step to a move (→) to see why it was good or bad.'}</p>
   }
   const j = JUDGEMENT[m.judgement]
   const mine = you === null || m.color === you
@@ -67,7 +71,7 @@ export function Explanation({ m, you, preview, onPreview }: Props) {
           {m.found_only_move ? 'Only move!' : j.label}
         </Badge>
         <span className="font-mono text-lg font-semibold">{m.label}{m.san}</span>
-        <span className="text-xs text-muted-foreground">{mine ? 'your move' : "opponent's move"}</span>
+        {you && <span className="text-xs text-muted-foreground">{mine ? 'your move' : "opponent's move"}</span>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm"
@@ -99,6 +103,11 @@ export function Explanation({ m, you, preview, onPreview }: Props) {
         base={m.fen_after} ucis={m.refutation_pv} preview={preview} onPreview={onPreview} />
       {m.alternatives.length > 0 && (
         <p className="text-xs text-muted-foreground">Also good here: {m.alternatives.join(', ')}</p>
+      )}
+      {onTryInstead && (
+        <Button variant="secondary" size="sm" onClick={onTryInstead}>
+          <FlaskConical /> Try a different move here
+        </Button>
       )}
     </div>
   )

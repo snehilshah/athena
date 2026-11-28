@@ -114,8 +114,7 @@ def review(pgn: str, engine: Engine, username: str = "", nodes: int | None = Non
         analyses.append(engine.analyse(bd, nodes=nodes) if not bd.is_game_over() else [])
         if progress:
             progress(i + 1, len(boards))
-    if engine.conn is not None:
-        engine.conn.commit()
+    engine.commit()
 
     reviews: list[MoveReview] = []
     for i, m in enumerate(moves):

@@ -12,6 +12,8 @@ interface Props {
   lastMove?: [Key, Key]
   shapes: DrawShape[]
   check: boolean
+  /** Make the board playable: whose pieces can move, their legal targets, and what to do after a move. */
+  movable?: { color: 'white' | 'black'; dests: Map<Key, Key[]>; onMove: (orig: Key, dest: Key) => void }
 }
 
 // Arrow colours: the Gruvbox accents (same in both themes so arrows read the same way).
@@ -24,26 +26,33 @@ const BRUSHES = {
   paleBlue: { key: 'pb', color: '#458588', opacity: 0.45, lineWidth: 15 },
 }
 
-/** Read-only board (Lichess's chessground). Moving pieces comes later with "what if" exploration. */
-export function Board({ fen, orientation, lastMove, shapes, check }: Props) {
+/** Lichess's chessground board. Read-only unless `movable` is given. Right-click drag draws your own arrows. */
+export function Board({ fen, orientation, lastMove, shapes, check, movable }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const cg = useRef<Api | null>(null)
 
   useEffect(() => {
     if (!el.current) return
     cg.current = Chessground(el.current, {
-      viewOnly: true,
       coordinates: true,
       animation: { enabled: true, duration: 180 },
-      drawable: { enabled: false, visible: true, brushes: BRUSHES },
+      drawable: { enabled: true, visible: true, brushes: BRUSHES },
+      movable: { free: false, color: undefined, showDests: true },
+      premovable: { enabled: false },
     })
     return () => cg.current?.destroy()
   }, [])
 
   useEffect(() => {
-    cg.current?.set({ fen, orientation, lastMove, check, turnColor: fen.split(' ')[1] === 'b' ? 'black' : 'white' })
+    cg.current?.set({
+      fen, orientation, lastMove, check,
+      turnColor: fen.split(' ')[1] === 'b' ? 'black' : 'white',
+      movable: movable
+        ? { color: movable.color, dests: movable.dests, events: { after: (o, d) => movable.onMove(o, d) } }
+        : { color: undefined, dests: new Map() },
+    })
     cg.current?.setAutoShapes(shapes)
-  }, [fen, orientation, lastMove, shapes, check])
+  }, [fen, orientation, lastMove, shapes, check, movable])
 
   return (
     <div className="aspect-square w-full">

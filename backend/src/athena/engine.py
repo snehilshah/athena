@@ -88,6 +88,10 @@ class Engine:
             db.put_eval(self.conn, epd, nodes, multipv, [{"pv": [m.uci() for m in l.pv], "cp": l.cp} for l in lines])
         return lines
 
+    def commit(self) -> None:
+        if self.conn is not None:
+            self.conn.commit()
+
     def eval_cp(self, board: chess.Board, nodes: int | None = None) -> int:
         """Single score for the side to move (handles finished games)."""
         t = terminal_cp(board)

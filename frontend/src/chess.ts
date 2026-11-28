@@ -46,3 +46,36 @@ export function inCheck(fen: string): boolean {
 export function sideToMove(fen: string): 'white' | 'black' {
   return fen.split(' ')[1] === 'b' ? 'black' : 'white'
 }
+
+/** Legal destinations per square, in the shape chessground wants. */
+export function legalDests(fen: string): Map<Key, Key[]> {
+  const dests = new Map<Key, Key[]>()
+  try {
+    for (const m of new Chess(fen).moves({ verbose: true })) {
+      const list = dests.get(m.from as Key) ?? []
+      list.push(m.to as Key)
+      dests.set(m.from as Key, list)
+    }
+  } catch { /* invalid position: no moves */ }
+  return dests
+}
+
+/** True if moving from -> to is a pawn reaching the last rank. */
+export function isPromotion(fen: string, from: string, to: string): boolean {
+  try {
+    return new Chess(fen).moves({ square: from as never, verbose: true }).some((m) => m.to === to && !!m.promotion)
+  } catch {
+    return false
+  }
+}
+
+export function validFen(fen: string): boolean {
+  try {
+    new Chess(fen)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
