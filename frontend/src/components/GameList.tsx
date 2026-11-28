@@ -15,11 +15,15 @@ interface Props {
   onImport: (pgn: string) => Promise<void>
 }
 
+// Outcome is shown as a word + a faint wash of colour fading in from the right edge (no coloured borders).
 const OUTCOME = {
-  win: 'border-l-judge-best',
-  loss: 'border-l-judge-blunder',
-  draw: 'border-l-judge-inaccuracy',
+  win: { word: 'Won', color: 'var(--judge-best)' },
+  loss: { word: 'Lost', color: 'var(--judge-blunder)' },
+  draw: { word: 'Draw', color: 'var(--judge-inaccuracy)' },
 } as const
+
+const wash = (color: string) =>
+  `linear-gradient(90deg, transparent 35%, color-mix(in oklab, ${color} 13%, transparent))`
 
 export function GameList({ games, selected, onSelect, onSync, onImport }: Props) {
   const [syncing, setSyncing] = useState(false)
@@ -71,20 +75,30 @@ export function GameList({ games, selected, onSelect, onSync, onImport }: Props)
             return (
               <li key={g.id}>
                 <button onClick={() => onSelect(g.id)}
+                  style={g.outcome ? { backgroundImage: wash(OUTCOME[g.outcome].color) } : undefined}
                   className={cn(
-                    'w-full rounded-md border-l-4 border-transparent px-3 py-2 text-left transition-colors hover:bg-sidebar-accent',
-                    g.outcome && OUTCOME[g.outcome],
-                    selected === g.id && 'bg-sidebar-accent',
+                    'w-full rounded-md px-3 py-2 text-left transition-colors hover:bg-sidebar-accent',
+                    selected === g.id && 'bg-sidebar-accent ring-1 ring-sidebar-primary/40',
                   )}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-medium">{g.you ? `vs ${opp}` : `${g.white} – ${g.black}`}</span>
-                    {oppElo && <span className="text-xs text-muted-foreground">{oppElo}</span>}
+                  <div className="flex items-center gap-2">
+                    {g.you && (
+                      <span title={`You played ${g.you}`}
+                        className={cn('size-2.5 shrink-0 rounded-[3px] border border-foreground/30',
+                          g.you === 'white' ? 'bg-[#ebdbb2]' : 'bg-[#1d2021]')} />
+                    )}
+                    <span className="truncate text-sm font-medium">{g.you ? opp : `${g.white} – ${g.black}`}</span>
+                    {oppElo && <span className="ml-auto font-mono text-xs text-muted-foreground">{oppElo}</span>}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{g.you === 'white' ? '○ White' : g.you === 'black' ? '● Black' : ''}</span>
+                  <div className="mt-0.5 flex items-center gap-1.5 pl-[18px] text-xs text-muted-foreground">
                     <span>{g.time_class ?? g.source}</span>
-                    <span className="ml-auto">{date}</span>
-                    {g.reviewed && <CheckCircle2 className="size-3.5 text-judge-best" aria-label="reviewed" />}
+                    <span>·</span>
+                    <span>{date}</span>
+                    {g.reviewed && <CheckCircle2 className="size-3.5" aria-label="reviewed" />}
+                    {g.outcome && (
+                      <span className="ml-auto font-medium" style={{ color: OUTCOME[g.outcome].color }}>
+                        {OUTCOME[g.outcome].word}
+                      </span>
+                    )}
                   </div>
                 </button>
               </li>

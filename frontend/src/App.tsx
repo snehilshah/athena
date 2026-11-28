@@ -253,15 +253,16 @@ export default function App() {
                   <TabsTrigger value="summary" disabled={!review}>Game summary</TabsTrigger>
                 </TabsList>
                 <TabsContent value="move" className="flex min-h-0 flex-1 flex-col gap-3">
-                  <div className="max-h-[55%] min-h-0 overflow-y-auto rounded-lg border bg-card">
+                  {/* fixed-height move table on top, so it never jumps; the explanation fills the rest and scrolls */}
+                  <div className="h-[40%] min-h-48 shrink-0 overflow-hidden rounded-lg border bg-card">
+                    <MoveList moves={game.moves} review={review?.moves ?? null} ply={ply} onSelect={goto} />
+                  </div>
+                  <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
                     {review ? (
                       <Explanation m={current} you={review.user_color} preview={preview} onPreview={setPreview} />
                     ) : (
                       <p className="p-4 text-sm text-muted-foreground">Explanations appear after analysis.</p>
                     )}
-                  </div>
-                  <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
-                    <MoveList moves={game.moves} review={review?.moves ?? null} ply={ply} onSelect={goto} />
                   </ScrollArea>
                 </TabsContent>
                 <TabsContent value="summary" className="min-h-0 flex-1">

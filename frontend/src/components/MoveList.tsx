@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { GameMove, MoveReview } from '@/api'
 import { moveColor, moveSymbol } from '@/judgement'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -10,6 +12,20 @@ interface Props {
   onSelect: (ply: number) => void
 }
 
+// Same column widths for the fixed header and the scrolling body.
+function Cols() {
+  return (
+    <colgroup>
+      <col className="w-10" />
+      <col />
+      <col className="w-14" />
+      <col />
+      <col className="w-14" />
+    </colgroup>
+  )
+}
+
+/** Moves as a table: number | White | eval | Black | eval. Fixed height; scrolls to the current move. */
 export function MoveList({ moves, review, ply, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -24,28 +40,57 @@ export function MoveList({ moves, review, ply, onSelect }: Props) {
     else rows.push({ num, b: m })
   }
 
-  const cell = (m?: GameMove) => {
-    if (!m) return <span />
+  const cells = (m?: GameMove) => {
+    if (!m) return [<TableCell key="m" />, <TableCell key="e" />]
     const r = review?.[m.ply - 1]
-    return (
-      <button data-current={m.ply === ply} onClick={() => onSelect(m.ply)} title={r?.headline}
-        style={r ? { color: moveColor(r) } : undefined}
-        className={cn('rounded px-1.5 py-0.5 text-left font-mono text-sm hover:bg-accent',
-          m.ply === ply && 'bg-primary/20 ring-1 ring-primary/50')}>
-        {m.san}<span className="ml-0.5 font-bold">{r ? moveSymbol(r) : ''}</span>
-      </button>
-    )
+    const current = m.ply === ply
+    return [
+      <TableCell key="m" className="p-0">
+        <button data-current={current} onClick={() => onSelect(m.ply)} title={r?.headline}
+          style={r ? { color: moveColor(r) } : undefined}
+          className={cn('w-full px-2 py-1 text-left font-mono text-sm hover:bg-accent',
+            current && 'bg-primary/20 font-semibold')}>
+          {m.san}<span className="ml-0.5 font-bold">{r ? moveSymbol(r) : ''}</span>
+        </button>
+      </TableCell>,
+      <TableCell key="e" className={cn('px-2 py-1 text-right font-mono text-xs text-muted-foreground', current && 'bg-primary/20')}>
+        {r?.white_eval_after ?? ''}
+      </TableCell>,
+    ]
   }
 
   return (
-    <div ref={box} className="grid grid-cols-[2.5rem_1fr_1fr] gap-x-1 gap-y-0.5 p-2">
-      {rows.map((r) => (
-        <div key={r.num} className="contents">
-          <span className="py-0.5 text-right font-mono text-xs leading-6 text-muted-foreground">{r.num}.</span>
-          {cell(r.w)}
-          {cell(r.b)}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="pr-2.5">
+      <Table className="table-fixed">
+        <Cols />
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="h-8 px-2 text-xs">#</TableHead>
+            <TableHead className="h-8 px-2 text-xs">White</TableHead>
+            <TableHead className="h-8 px-2 text-right text-xs" title="Eval after the move, from White's side">eval</TableHead>
+            <TableHead className="h-8 px-2 text-xs">Black</TableHead>
+            <TableHead className="h-8 px-2 text-right text-xs" title="Eval after the move, from White's side">eval</TableHead>
+          </TableRow>
+        </TableHeader>
+      </Table>
+      </div>
+      <ScrollArea className="min-h-0 flex-1">
+        <div ref={box} className="pr-2.5">
+          <Table className="table-fixed">
+            <Cols />
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.num} className="border-0 even:bg-muted/40 hover:bg-transparent">
+                  <TableCell className="px-2 py-1 font-mono text-xs text-muted-foreground">{r.num}</TableCell>
+                  {cells(r.w)}
+                  {cells(r.b)}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
-      ))}
+      </ScrollArea>
     </div>
   )
 }
