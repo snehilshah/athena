@@ -172,5 +172,10 @@
 }
 cg-board square.last-move { background-color: var(--board-highlight); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(234, 105, 98, 1) 0%, rgba(234, 105, 98, 0.6) 30%, rgba(234, 105, 98, 0) 75%); }
-.cg-wrap coords { color: var(--board-dark); font-weight: 600; }
-.cg-wrap coords.ranks coord:nth-child(odd), .cg-wrap coords.files coord:nth-child(even) { color: var(--board-light); }
+/* Coordinate labels sit inside the edge squares; each takes the opposite colour of its square.
+   White at the bottom: a1 (odd label) is a dark square. Flipped: the first label lands on a light square. */
+.cg-wrap coords { opacity: 1; font-weight: 700; font-size: 11px; }
+.orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(odd),
+.orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(even) { color: var(--board-light); }
+.orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(even),
+.orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(odd) { color: var(--board-dark); }

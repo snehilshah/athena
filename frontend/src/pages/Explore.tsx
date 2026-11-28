@@ -40,6 +40,7 @@ export function ExplorePage() {
   const [cursor, setCursor] = useState(() => Number(params.get('ply') ?? moves.length))
   const [orientation, setOrientation] = useState<'white' | 'black'>(() => sideToMove(startFen))
   const [engineOn, setEngineOn] = useState(true)
+  const [arrows, setArrows] = useState(true)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [thinking, setThinking] = useState(false)
   const [explanation, setExplanation] = useState<MoveExplanation | null>(null)
@@ -138,14 +139,21 @@ export function ExplorePage() {
       }
       return { fen: st?.fen ?? preview.base, lastMove: st ? uciKeys(st.uci) : undefined, shapes, playable: false }
     }
+    // Engine arrows like Lichess: thick blue = best move; thinner grey = other good moves,
+    // thinner the further they fall behind (hidden if more than 10% worse).
     const shapes: DrawShape[] = []
-    const best = analysis?.fen === fen ? analysis.lines[0]?.uci[0] : undefined
-    if (best) {
-      const [o, d] = uciKeys(best)
-      shapes.push({ orig: o, dest: d, brush: 'paleBlue' })
-    }
+    const ls = arrows && analysis?.fen === fen ? analysis.lines : []
+    ls.forEach((l, i) => {
+      if (!l.uci[0]) return
+      const gap = ls[0].win - l.win
+      if (i > 0 && gap > 10) return
+      const [o, d] = uciKeys(l.uci[0])
+      shapes.push(i === 0
+        ? { orig: o, dest: d, brush: 'paleBlue' }
+        : { orig: o, dest: d, brush: 'paleGrey', modifiers: { lineWidth: Math.round(9 - gap / 2) } })
+    })
     return { fen, lastMove: cursor > 0 ? uciKeys(moves[cursor - 1]) : undefined, shapes, playable: true }
-  }, [preview, fen, analysis, cursor, moves])
+  }, [preview, fen, analysis, cursor, moves, arrows])
 
   const step = useCallback((d: number) => {
     if (preview) {
@@ -220,6 +228,10 @@ export function ExplorePage() {
             <span className="text-sm font-medium">Engine</span>
             {thinking && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
             <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+              arrows
+              <Switch checked={arrows} onCheckedChange={setArrows} disabled={!engineOn} />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
               {engineOn ? 'on' : 'off'}
               <Switch checked={engineOn} onCheckedChange={setEngineOn} />
             </label>

@@ -24,6 +24,7 @@ const BRUSHES = {
   yellow: { key: 'y', color: '#d79921', opacity: 0.85, lineWidth: 10 },
   orange: { key: 'o', color: '#d65d0e', opacity: 0.85, lineWidth: 10 },
   paleBlue: { key: 'pb', color: '#458588', opacity: 0.45, lineWidth: 15 },
+  paleGrey: { key: 'pgr', color: '#928374', opacity: 0.45, lineWidth: 15 },
 }
 
 /** Lichess's chessground board. Read-only unless `movable` is given. Right-click drag draws your own arrows. */
