@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/utils'
+import { cn, replaceQuery } from '@/lib/utils'
 
 const PROMO = [
   { p: 'q', icon: ChessQueen, name: 'Queen' },
@@ -31,7 +31,7 @@ const PROMO = [
  * an explanation of the move you just made. URL: /explore?fen=<start>&moves=e2e4,e7e5&ply=2
  */
 export function ExplorePage() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const [startFen, setStartFen] = useState(() => {
     const f = params.get('fen')
     return f && validFen(f) ? f : START_FEN
@@ -61,8 +61,8 @@ export function ExplorePage() {
     if (startFen !== START_FEN) p.fen = startFen
     if (moves.length) p.moves = moves.join(',')
     if (cursor !== moves.length) p.ply = String(cursor)
-    setParams(p, { replace: true })
-  }, [startFen, moves, cursor, setParams])
+    replaceQuery(p)
+  }, [startFen, moves, cursor])
 
   // live engine for the current position (debounced, stale requests cancelled)
   useEffect(() => {

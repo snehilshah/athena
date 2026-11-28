@@ -22,8 +22,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import chesscom, db, openings
+from . import chesscom, db, explorer, openings, repertoire
 from . import tablebase as tb
+from .maia import maia
 from .config import settings
 from .engine import Engine, Line
 from .explain import explain as explain_move
@@ -118,6 +119,16 @@ class ImportPgn(BaseModel):
 class AnalyseReq(BaseModel):
     fen: str
     multipv: int = 3
+
+
+class NodeReq(BaseModel):
+    color: str            # whose repertoire: "white" | "black"
+    moves: list[str] = []  # UCI from the start position
+
+
+class MaiaReq(BaseModel):
+    moves: list[str] = []
+    rating: int = 1100
 
 
 class ExplainReq(BaseModel):
@@ -283,6 +294,147 @@ def explain_endpoint(body: ExplainReq) -> dict:
     return {**exp.to_dict(), "fen_before": board.fen(), "fen_after": after_board.fen(), "uci": move.uci(),
             "label": f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}...",
             "ply": ply}
+
+
+# ---------------------------------------------------------------- openings
+
+_rep_cache: dict[str, object] = {"count": -1, "rep": None}
+
+
+def _repertoire() -> repertoire.Repertoire:
+    n = _q("SELECT count(*) AS n FROM games")[0]["n"]
+    if _rep_cache["count"] != n:
+        with _db_lock:
+            _rep_cache["rep"] = repertoire.build(_conn, settings().chesscom_username)
+        _rep_cache["count"] = n
+    return _rep_cache["rep"]  # type: ignore[return-value]
+
+
+def _engine_lines(board: chess.Board) -> list[Line]:
+    """Cloud eval from Lichess when it has one (no CPU here), else our own Stockfish."""
+    with _db_lock:
+        cloud = explorer.cloud_eval(_conn, board)
+    if cloud:
+        lines = [Line([chess.Move.from_uci(u) for u in pv], cp) for pv, cp in cloud if pv]
+        return sorted(lines, key=lambda l: l.cp, reverse=True)
+    return engine_service.analyse(board)
+
+
+def _play(moves: list[str]) -> tuple[chess.Board, list[chess.Move]]:
+    board = chess.Board()
+    played = []
+    for u in moves:
+        try:
+            m = chess.Move.from_uci(u)
+        except ValueError as ex:
+            raise HTTPException(400, f"Bad move {u}") from ex
+        if m not in board.legal_moves:
+            raise HTTPException(400, f"Illegal move {u}")
+        board.push(m)
+        played.append(m)
+    return board, played
+
+
+@app.post("/api/openings/node")
+def opening_node(body: NodeReq) -> dict:
+    """Everything about one position of your repertoire: your games, masters, players at your rating, engine."""
+    board, _ = _play(body.moves)
+    color = "white" if body.color == "white" else "black"
+    your_turn = (board.turn == chess.WHITE) == (color == "white")
+    rep = _repertoire()
+    node = rep.node(color, board)
+
+    with _db_lock:
+        masters = explorer.masters(_conn, board)
+        band = explorer.rating_band(_conn, board)
+    lines = _engine_lines(board) if not board.is_game_over() else []
+
+    rows: dict[str, dict] = {}
+
+    def row(uci: str) -> dict:
+        if uci not in rows:
+            m = chess.Move.from_uci(uci)
+            rows[uci] = {"uci": uci, "san": board.san(m), "you": None, "masters": None, "band": None, "engine": None,
+                         "tags": []}
+        return rows[uci]
+
+    if node:
+        for uci, ms in node.moves.items():
+            row(uci)["you"] = {"games": ms.games, "score": round(100 * ms.points / ms.games)}
+    for m in masters[:8]:
+        row(m["uci"])["masters"] = {k: m[k] for k in ("share", "score", "games")}
+    for m in (band or [])[:8]:
+        row(m["uci"])["band"] = {k: m[k] for k in ("share", "score", "games")}
+    for i, l in enumerate(lines):
+        r = row(l.move.uci())
+        r["engine"] = {"eval": format_cp(l.cp if board.turn == chess.WHITE else -l.cp), "win": round(l.win, 1), "rank": i + 1}
+
+    # rank: your moves first (most played), then engine, then masters share
+    ordered = sorted(rows.values(), key=lambda r: (-(r["you"] or {}).get("games", 0), (r["engine"] or {}).get("rank", 9),
+                                                   -(r["masters"] or {}).get("share", 0)))
+    insights: list[str] = []
+    best = lines[0] if lines else None
+    if best:
+        row(best.move.uci())["tags"].append("engine's choice")
+    mine = [r for r in ordered if r["you"]]
+    if your_turn and mine:
+        usual = mine[0]
+        usual["tags"].append("you usually play")
+        if best and usual["uci"] != best.move.uci():
+            after = board.copy()
+            after.push(chess.Move.from_uci(usual["uci"]))
+            if not after.is_game_over():
+                al = _engine_lines(after)
+                if al:
+                    win_usual = 100 - al[0].win
+                    loss = best.win - win_usual
+                    if usual["engine"] is None:
+                        usual["engine"] = {"eval": format_cp(al[0].cp if after.turn == chess.WHITE else -al[0].cp),
+                                           "win": round(win_usual, 1), "rank": None}
+                    if loss >= 5:
+                        insights.append(f"You usually play {usual['san']} here ({usual['you']['games']} games), but "
+                                        f"{board.san(best.move)} is clearly stronger: {usual['san']} gives away about "
+                                        f"{loss:.0f}% winning chances.")
+                    elif loss < 2:
+                        insights.append(f"Your usual {usual['san']} is as good as the engine's choice. Keep it.")
+        total_m = sum(m["games"] for m in masters)
+        um = usual["masters"]
+        if total_m >= 50 and (um is None or um["share"] < 1):
+            insights.append(f"Strong players almost never play {usual['san']} here, so this is where you leave known "
+                            "theory. That's fine if the engine agrees; otherwise it's the move to fix.")
+    if not your_turn and node:
+        weak = [r for r in ordered if r["you"] and r["you"]["games"] >= 5 and r["you"]["score"] <= 35]
+        for r in weak[:2]:
+            insights.append(f"When opponents play {r['san']} here you score only {r['you']['score']}% "
+                            f"({r['you']['games']} games). That's the reply to prepare first: follow it and practise it.")
+        opp = sorted((r for r in ordered if r["you"]), key=lambda r: -r["you"]["games"])[:3]
+        if opp:
+            insights.append("Your opponents have answered here with " +
+                            ", ".join(f"{r['san']} ({r['you']['games']}×)" for r in opp) + ". Know your reply to each.")
+    if node and node.games >= 4 and node.points / node.games <= 0.35:
+        insights.append(f"You score only {100 * node.points / node.games:.0f}% from this position over {node.games} "
+                        "games: worth studying.")
+
+    op = openings.lookup(board)
+    return {
+        "fen": board.fen(), "turn": "white" if board.turn else "black", "your_turn": your_turn,
+        "opening": {"eco": op.eco, "name": op.name} if op else None,
+        "reached": {"games": node.games, "score": round(100 * node.points / node.games)} if node else None,
+        "total_games": rep.game_count, "moves": ordered[:12], "insights": insights,
+        "eval": format_cp(best.cp if board.turn == chess.WHITE else -best.cp) if best else None,
+        "band_available": band is not None, "masters_games": sum(m["games"] for m in masters),
+    }
+
+
+@app.post("/api/maia")
+def maia_policy(body: MaiaReq) -> list[dict]:
+    """How likely a player of `rating` is to play each move (Maia). Used for realistic practice opponents."""
+    board, played = _play(body.moves)
+    try:
+        pol = maia.policy(chess.Board(), played, body.rating)
+    except RuntimeError as ex:
+        raise HTTPException(503, str(ex)) from ex
+    return [{"uci": m.uci(), "san": board.san(m), "p": round(p, 4)} for m, p in pol[:12]]
 
 
 # ---------------------------------------------------------------- frontend (built files)

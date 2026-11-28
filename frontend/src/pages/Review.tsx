@@ -16,6 +16,7 @@ import { WinGraph } from '@/components/WinGraph'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { replaceQuery } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'orange', blunder: 'red' }
@@ -23,7 +24,7 @@ const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'or
 /** Game review: /review/:gameId?ply=17 */
 export function ReviewPage() {
   const { gameId } = useParams()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const navigate = useNavigate()
 
   const [games, setGames] = useState<GameSummary[]>([])
@@ -62,8 +63,8 @@ export function ReviewPage() {
 
   // keep ?ply= in the URL so any move can be linked to
   useEffect(() => {
-    if (game) setParams(ply ? { ply: String(ply) } : {}, { replace: true })
-  }, [game, ply, setParams])
+    if (game) replaceQuery(ply ? { ply: String(ply) } : {})
+  }, [game, ply])
 
   const openGame = (id: string) => navigate(`/review/${encodeURIComponent(id)}`)
 
