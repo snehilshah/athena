@@ -107,3 +107,28 @@ def test_best_move_never_judged_as_error():
         after = e.analyse(after_b, nodes=200_000)
     exp = explain(b, mv, before, after, ply=1)
     assert exp.judgement == Judgement.BEST and exp.loss == 0
+
+
+@pytest.mark.skipif(tb.wdl(chess.Board("8/8/8/4k3/8/8/8/R3K3 w - - 0 1")) is None, reason="no tablebases")
+def test_endgame_lessons_match_tablebase():
+    """Every lesson's goal must be exactly what the tablebase says for the side you play."""
+    from athena.endgames import LESSONS
+
+    for l in LESSONS:
+        b = chess.Board(l.fen)
+        w = tb.wdl(b)
+        you = chess.WHITE if l.you == "white" else chess.BLACK
+        mine = w if b.turn == you else -w
+        expected = 2 if l.goal == "win" else 0
+        assert mine == expected, f"{l.id}: tablebase says {mine}, lesson expects {expected}"
+
+
+@pytest.mark.skipif(tb.wdl(chess.Board("8/8/8/4k3/8/8/8/R3K3 w - - 0 1")) is None, reason="no tablebases")
+def test_endgame_only_move_grading():
+    from athena.endgames import grade
+
+    b = chess.Board("8/4k3/8/4PK2/8/8/8/8 b - - 0 1")
+    good = grade(b, b.parse_san("Kf7"))
+    bad = grade(b, b.parse_san("Kd7"))
+    assert good["kept"] and good["only_move"]
+    assert not bad["kept"] and bad["after"] == "loss" and bad["keepers"] == ["Kf7"]

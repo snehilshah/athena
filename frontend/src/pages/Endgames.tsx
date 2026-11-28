@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import type { DrawShape } from '@lichess-org/chessground/draw'
+import type { Key } from '@lichess-org/chessground/types'
+import { CheckCircle2, CircleX, Lightbulb, Loader2, RotateCcw, Trophy, Undo2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { api, type EgGrade, type EndgameMistake, type Lesson, type Side } from '@/api'
+import { inCheck, isPromotion, legalDests, sideToMove, uciKeys } from '@/chess'
+import { Board } from '@/components/Board'
+import { PromotionDialog } from '@/components/PromotionDialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { cn, replaceQuery } from '@/lib/utils'
+
+interface Drill {
+  key: string // lesson id or "mine:<game>"
+  title: string
+  subtitle: string
+  fen: string
+  you: Side
+  goal: 'win' | 'draw'
+  idea: string
+  hold: number
+}
+
+const SOLVED_KEY = 'athena.endgames.solved'
+const loadSolved = (): Set<string> => new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) ?? '[]'))
+
+const RESULT_WORD: Record<string, string> = { win: 'a win', draw: 'a draw', loss: 'a loss' }
+
+function fromLesson(l: Lesson): Drill {
+  return { key: l.id, title: l.title, subtitle: l.category, fen: l.fen, you: l.you, goal: l.goal, idea: l.idea, hold: l.hold }
+}
+
+function fromMistake(m: EndgameMistake): Drill {
+  return {
+    key: `mine:${m.game_id}`, title: `vs ${m.opponent}, move ${m.label.replace(/\.+$/, '')}`,
+    subtitle: 'From your games', fen: m.fen, you: m.you, goal: m.goal,
+    idea: `In the game you played ${m.label}${m.played}, which turned ${RESULT_WORD[m.from]} into ${RESULT_WORD[m.to]}. ` +
+      `Moves that kept ${RESULT_WORD[m.from]}: ${m.keepers.join(', ')}. Now try it yourself.`,
+    hold: 8,
+  }
+}
+
+/** Endgames: classic positions and your own endgame slips, played against a perfect tablebase opponent. */
+export function EndgamesPage() {
+  const [params] = useSearchParams()
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [mine, setMine] = useState<EndgameMistake[]>([])
+  const [drill, setDrill] = useState<Drill | null>(null)
+  const [history, setHistory] = useState<{ fen: string; last?: string }[]>([])
+  const [grade, setGrade] = useState<EgGrade | null>(null)
+  const [state, setState] = useState<'ongoing' | 'solved' | 'failed'>('ongoing')
+  const [yourMoves, setYourMoves] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
+  const [promo, setPromo] = useState<{ from: Key; to: Key } | null>(null)
+  const [solved, setSolved] = useState(loadSolved)
+
+  useEffect(() => {
+    api.lessons().then(setLessons).catch((e) => toast.error(e.message))
+    api.endgameMistakes().then(setMine).catch(() => {})
+  }, [])
+
+  const current = history[history.length - 1]
+  const fen = current?.fen ?? drill?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1'
+  const turn = sideToMove(fen)
+
+  const opponentMoves = useCallback(async (f: string) => {
+    setBusy(true)
+    try {
+      const { reply } = await api.egReply(f)
+      if (reply) setHistory((h) => [...h, { fen: reply.fen, last: reply.uci }])
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const start = useCallback((d: Drill) => {
+    setDrill(d)
+    setHistory([{ fen: d.fen }])
+    setGrade(null)
+    setState('ongoing')
+    setYourMoves(0)
+    setHint(null)
+    replaceQuery({ drill: d.key })
+    if (sideToMove(d.fen) !== d.you) opponentMoves(d.fen)
+  }, [opponentMoves])
+
+  // open the drill named in the URL, else the first lesson
+  useEffect(() => {
+    if (drill || !lessons.length) return
+    const want = params.get('drill')
+    const l = lessons.find((x) => x.id === want)
+    const m = mine.find((x) => `mine:${x.game_id}` === want)
+    start(m ? fromMistake(m) : fromLesson(l ?? lessons[0]))
+  }, [lessons, mine, drill, params, start])
+
+  const submit = useCallback(async (uci: string) => {
+    if (!drill) return
+    setBusy(true)
+    setHint(null)
+    const before = fen
+    try {
+      const r = await api.egMove({ fen: before, uci, you: drill.you, goal: drill.goal, your_moves: yourMoves, hold: drill.hold })
+      setGrade(r.grade)
+      setYourMoves((n) => n + 1)
+      setHistory((h) => [...h, { fen: r.fen, last: uci }, ...(r.reply ? [{ fen: r.reply.fen, last: r.reply.uci }] : [])])
+      setState(r.status)
+      if (r.status === 'solved') {
+        toast.success('Solved!')
+        const s = new Set(solved)
+        s.add(drill.key)
+        setSolved(s)
+        localStorage.setItem(SOLVED_KEY, JSON.stringify([...s]))
+      }
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }, [drill, fen, yourMoves, solved])
+
+  const onMove = useCallback((from: Key, to: Key) => {
+    if (isPromotion(fen, from, to)) setPromo({ from, to })
+    else submit(`${from}${to}`)
+  }, [fen, submit])
+
+  const mistakeOpen = grade && !grade.kept && state === 'ongoing'
+  const canMove = !!drill && turn === drill.you && !busy && state === 'ongoing' && !mistakeOpen
+  const dests = useMemo(() => legalDests(fen), [fen])
+  const movable = useMemo(() => (canMove ? { color: turn, dests, onMove } : undefined), [canMove, turn, dests, onMove])
+
+  const takeBack = () => {
+    // drop your last move (and the reply, if any)
+    setHistory((h) => {
+      let i = h.length - 1
+      while (i > 0 && sideToMove(h[i].fen) !== drill?.you) i--
+      return h.slice(0, Math.max(1, i + 1))
+    })
+    setGrade(null)
+    setYourMoves((n) => Math.max(0, n - 1))
+    setState('ongoing')
+  }
+
+  const showHint = async () => {
+    const h = await api.egHint(fen)
+    if (h.best) setHint(h.best.uci)
+  }
+
+  const shapes: DrawShape[] = useMemo(() => {
+    if (!hint) return []
+    const [o, d] = uciKeys(hint)
+    return [{ orig: o, dest: d, brush: 'green' }]
+  }, [hint])
+
+  const byCat = useMemo(() => {
+    const m = new Map<string, Lesson[]>()
+    for (const l of lessons) m.set(l.category, [...(m.get(l.category) ?? []), l])
+    return [...m.entries()]
+  }, [lessons])
+
+  const item = (d: Drill, goalBadge: string) => (
+    <li key={d.key}>
+      <button onClick={() => start(d)}
+        className={cn('flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent',
+          drill?.key === d.key && 'bg-accent ring-1 ring-primary/40')}>
+        <span className="min-w-0 flex-1 truncate">{d.title}</span>
+        <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">{goalBadge}</Badge>
+        {solved.has(d.key) && <CheckCircle2 className="size-3.5 text-judge-best" />}
+      </button>
+    </li>
+  )
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      {/* lesson list */}
+      <aside className="flex w-72 shrink-0 flex-col border-r">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 p-3">
+            {mine.length > 0 && (
+              <section>
+                <div className="px-2 pb-1 text-xs font-medium text-muted-foreground">From your games</div>
+                <ul className="space-y-0.5">{mine.map((m) => item(fromMistake(m), m.goal === 'win' ? 'win' : 'hold'))}</ul>
+              </section>
+            )}
+            {byCat.map(([cat, ls]) => (
+              <section key={cat}>
+                <div className="px-2 pb-1 text-xs font-medium text-muted-foreground">{cat}</div>
+                <ul className="space-y-0.5">{ls.map((l) => item(fromLesson(l), l.goal === 'win' ? 'win' : 'hold'))}</ul>
+              </section>
+            ))}
+          </div>
+        </ScrollArea>
+      </aside>
+
+      {/* board */}
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-3 p-4">
+        <div className="w-full max-w-[min(100%,calc(100vh-11rem))]">
+          <Board fen={fen} orientation={drill?.you ?? 'white'} lastMove={current?.last ? uciKeys(current.last) : undefined}
+            shapes={shapes} check={inCheck(fen)} movable={movable} />
+        </div>
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="sm" disabled={busy || history.length <= 1} onClick={takeBack}><Undo2 /> Take back</Button>
+          <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
+          <Button variant="outline" size="sm" disabled={!canMove} onClick={showHint}><Lightbulb /> Hint</Button>
+        </div>
+      </div>
+
+      {/* lesson + feedback */}
+      <div className="flex w-[24rem] shrink-0 flex-col gap-3 p-4 pl-0">
+        {drill && (
+          <div className="space-y-2 rounded-lg border bg-card p-4">
+            <div className="text-xs text-muted-foreground">{drill.subtitle}</div>
+            <div className="font-medium">{drill.title}</div>
+            <div className="text-sm">
+              You play <b>{drill.you}</b>. Goal: <b className="text-primary">
+                {drill.goal === 'win' ? 'win (mate, or promote with the win intact)' : `hold the draw for ${drill.hold} moves`}</b>
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
+          </div>
+        )}
+
+        <div className="space-y-3 rounded-lg border bg-card p-4">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium">Your moves</span>
+            <span className="text-muted-foreground">{yourMoves}{drill?.goal === 'draw' ? ` / ${drill.hold}` : ''}</span>
+            {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+            <span className="ml-auto text-xs text-muted-foreground">
+              {state === 'solved' ? 'Solved' : state === 'failed' ? 'Result lost' : canMove ? 'Your move' : mistakeOpen ? 'Take back?' : 'Opponent…'}
+            </span>
+          </div>
+
+          {state === 'solved' && (
+            <div className="flex items-center gap-2 rounded-md bg-judge-best/15 p-3 text-sm">
+              <Trophy className="size-4 text-judge-best" /> Solved. The perfect defender couldn't stop you.
+            </div>
+          )}
+
+          {grade && (
+            grade.kept ? (
+              <div className="flex gap-2 text-sm">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-judge-best" />
+                <span>
+                  <b className="font-mono">{grade.san}</b> keeps {RESULT_WORD[grade.before]}.
+                  {grade.only_move && <> <b className="text-judge-only">The only move that does!</b></>}
+                  {!grade.only_move && grade.best_san && grade.best_san !== grade.san && <> Fastest was <span className="font-mono">{grade.best_san}</span>.</>}
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-2 text-sm">
+                <div className="flex gap-2">
+                  <CircleX className="mt-0.5 size-4 shrink-0 text-judge-blunder" />
+                  <span>
+                    <b className="font-mono">{grade.san}</b> turns {RESULT_WORD[grade.before]} into {RESULT_WORD[grade.after ?? 'loss']}.
+                    {' '}Moves that kept it: <span className="font-mono">{grade.keepers.join(', ')}</span>.
+                  </span>
+                </div>
+                {state === 'ongoing' && (
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={takeBack}><Undo2 /> Take back and retry</Button>
+                    <Button size="sm" variant="outline" onClick={() => { setGrade(null); opponentMoves(fen) }}>Play on</Button>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+          {!grade && state === 'ongoing' && (
+            <p className="text-xs text-muted-foreground">
+              Every move is checked against the tablebase, an exact database of all positions with 5 or fewer pieces.
+              The opponent defends perfectly.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}
+        onPick={(p) => { if (promo) submit(`${promo.from}${promo.to}${p}`); setPromo(null) }} />
+    </div>
+  )
+}

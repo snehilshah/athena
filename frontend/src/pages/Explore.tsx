@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import {
-  ChessBishop, ChessKnight, ChessQueen, ChessRook, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight,
+  ChevronFirst, ChevronLast, ChevronLeft, ChevronRight,
   ClipboardPaste, FlipVertical2, Loader2, RotateCcw,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,19 +12,13 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciK
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { Explanation, type Preview } from '@/components/Explanation'
+import { PromotionDialog } from '@/components/PromotionDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
-
-const PROMO = [
-  { p: 'q', icon: ChessQueen, name: 'Queen' },
-  { p: 'r', icon: ChessRook, name: 'Rook' },
-  { p: 'b', icon: ChessBishop, name: 'Bishop' },
-  { p: 'n', icon: ChessKnight, name: 'Knight' },
-]
 
 /**
  * Explore: a free board. Play any move (or click an engine line) and get a live eval plus
@@ -298,20 +292,8 @@ export function ExplorePage() {
         </ScrollArea>
       </div>
 
-      {/* promotion picker */}
-      <Dialog open={!!promo} onOpenChange={(o) => !o && setPromo(null)}>
-        <DialogContent className="sm:max-w-xs">
-          <DialogHeader><DialogTitle>Promote to</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-4 gap-2">
-            {PROMO.map(({ p, icon: Icon, name }) => (
-              <Button key={p} variant="outline" className="h-14" title={name}
-                onClick={() => { if (promo) play(`${promo.from}${promo.to}${p}`); setPromo(null) }}>
-                <Icon className="size-7" />
-              </Button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}
+        onPick={(p) => { if (promo) play(`${promo.from}${promo.to}${p}`); setPromo(null) }} />
 
       {/* load a position */}
       <Dialog open={fenOpen} onOpenChange={setFenOpen}>

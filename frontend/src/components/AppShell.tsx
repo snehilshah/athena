@@ -32,7 +32,7 @@ export const SECTIONS: { label: string; items: Section[] }[] = [
         blurb: 'Move pieces freely and get a live eval plus an explanation of your idea: "what if I had played this instead?"' },
       { path: '/openings', title: 'Openings', icon: BookOpen,
         blurb: 'Your repertoire as a tree, what players at your rating actually reply, and practice against human-like deviations — learning plans, not memorising lines.' },
-      { path: '/endgames', title: 'Endgames', icon: ChessKing, soon: true,
+      { path: '/endgames', title: 'Endgames', icon: ChessKing,
         blurb: 'Classic positions (Lucena, Philidor, opposition…) played against the tablebase, with drills on the one move that saves or wins.' },
       { path: '/tactics', title: 'Tactics', icon: Swords, soon: true,
         blurb: 'Puzzles made from your own mistakes, mixed with Lichess puzzles from the openings you play.' },

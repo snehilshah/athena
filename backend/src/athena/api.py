@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import chesscom, db, explorer, openings, repertoire
+from . import chesscom, db, endgames, explorer, openings, repertoire
 from . import tablebase as tb
 from .maia import maia
 from .config import settings
@@ -129,6 +129,19 @@ class NodeReq(BaseModel):
 class MaiaReq(BaseModel):
     moves: list[str] = []
     rating: int = 1100
+
+
+class EgMoveReq(BaseModel):
+    fen: str
+    uci: str
+    you: str = "white"
+    goal: str = "win"
+    your_moves: int = 0   # your moves played so far in this drill
+    hold: int = 10
+
+
+class FenReq(BaseModel):
+    fen: str
 
 
 class ExplainReq(BaseModel):
@@ -435,6 +448,83 @@ def maia_policy(body: MaiaReq) -> list[dict]:
     except RuntimeError as ex:
         raise HTTPException(503, str(ex)) from ex
     return [{"uci": m.uci(), "san": board.san(m), "p": round(p, 4)} for m, p in pol[:12]]
+
+
+# ---------------------------------------------------------------- endgames
+
+def _tb_board(fen: str) -> chess.Board:
+    b = _board(fen)
+    if not tb.in_range(b) and not b.is_game_over():
+        raise HTTPException(400, "Endgame drills need 5 pieces or fewer (and no castling rights).")
+    return b
+
+
+@app.get("/api/endgames/lessons")
+def eg_lessons() -> list[dict]:
+    return [endgames.lesson_json(l) for l in endgames.LESSONS]
+
+
+_eg_cache: dict[str, object] = {"count": -1, "data": []}
+
+
+@app.get("/api/endgames/mine")
+def eg_mine() -> list[dict]:
+    """Endgame moments from your own games where a move changed the exact result."""
+    n = _q("SELECT count(*) AS n FROM games")[0]["n"]
+    if _eg_cache["count"] != n:
+        with _db_lock:
+            _eg_cache["data"] = endgames.mistakes_in_games(_conn, settings().chesscom_username)
+        _eg_cache["count"] = n
+    return _eg_cache["data"]  # type: ignore[return-value]
+
+
+def _reply(board: chess.Board) -> dict | None:
+    m = endgames.best_reply(board)
+    if m is None:
+        return None
+    san = board.san(m)
+    board.push(m)
+    return {"uci": m.uci(), "san": san, "fen": board.fen()}
+
+
+@app.post("/api/endgames/move")
+def eg_move(body: EgMoveReq) -> dict:
+    """Grade your move exactly, then (if you kept the result) let the perfect opponent answer."""
+    board = _tb_board(body.fen)
+    you = chess.WHITE if body.you == "white" else chess.BLACK
+    try:
+        move = chess.Move.from_uci(body.uci)
+    except ValueError as ex:
+        raise HTTPException(400, "Bad move") from ex
+    if move not in board.legal_moves or board.turn != you:
+        raise HTTPException(400, "Illegal move")
+    g = endgames.grade(board, move)
+    board.push(move)
+    st = endgames.status(board, you, body.goal, body.your_moves + 1, body.hold)
+    out = {"grade": g, "fen": board.fen(), "status": st, "reply": None}
+    if st == "ongoing" and g["kept"]:
+        out["reply"] = _reply(board)
+        st = endgames.status(board, you, body.goal, body.your_moves + 1, body.hold)
+        out["status"] = st
+    return out
+
+
+@app.post("/api/endgames/reply")
+def eg_reply(body: FenReq) -> dict:
+    """The tablebase opponent's move (used when it moves first, or after you continue past a mistake)."""
+    board = _tb_board(body.fen)
+    return {"reply": _reply(board)}
+
+
+@app.post("/api/endgames/hint")
+def eg_hint(body: FenReq) -> dict:
+    board = _tb_board(body.fen)
+    rm = endgames.ranked_moves(board)
+    if not rm:
+        return {"best": None, "keepers": []}
+    best = rm[0]
+    keepers = [board.san(m) for m, r, _ in rm if tb.simple(r) == tb.simple(best[1])]
+    return {"best": {"uci": best[0].uci(), "san": board.san(best[0])}, "result": tb.simple(best[1]), "keepers": keepers[:8]}
 
 
 # ---------------------------------------------------------------- frontend (built files)

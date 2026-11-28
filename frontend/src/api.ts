@@ -135,6 +135,15 @@ export interface OpeningNode {
 
 export interface MaiaMove { uci: string; san: string; p: number }
 
+export interface Lesson { id: string; category: string; title: string; fen: string; you: Side; goal: 'win' | 'draw'; idea: string; hold: number }
+export interface EndgameMistake {
+  game_id: string; end_time: number | null; opponent: string; fen: string; you: Side; label: string
+  played: string; from: string; to: string; keepers: string[]; goal: 'win' | 'draw'
+}
+export interface EgGrade { san: string; uci: string; before: string; after: string | null; kept: boolean; only_move: boolean; keepers: string[]; best_san: string | null }
+export interface EgReply { uci: string; san: string; fen: string }
+export interface EgMoveResult { grade: EgGrade; fen: string; status: 'ongoing' | 'solved' | 'failed'; reply: EgReply | null }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
   if (!r.ok) {
@@ -159,6 +168,13 @@ export const api = {
   maia: (moves: string[], rating: number) =>
     call<MaiaMove[]>('/api/maia', { method: 'POST', body: JSON.stringify({ moves, rating }) }),
   syncMonths: (months: number) => call<{ added: number }>(`/api/games/sync?months=${months}`, { method: 'POST' }),
+  lessons: () => call<Lesson[]>('/api/endgames/lessons'),
+  endgameMistakes: () => call<EndgameMistake[]>('/api/endgames/mine'),
+  egMove: (body: { fen: string; uci: string; you: Side; goal: string; your_moves: number; hold: number }) =>
+    call<EgMoveResult>('/api/endgames/move', { method: 'POST', body: JSON.stringify(body) }),
+  egReply: (fen: string) => call<{ reply: EgReply | null }>('/api/endgames/reply', { method: 'POST', body: JSON.stringify({ fen }) }),
+  egHint: (fen: string) => call<{ best: { uci: string; san: string } | null; result?: string; keepers: string[] }>(
+    '/api/endgames/hint', { method: 'POST', body: JSON.stringify({ fen }) }),
   analyse: (fen: string, signal?: AbortSignal) =>
     call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen }), signal }),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>

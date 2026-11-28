@@ -7,6 +7,7 @@ import './index.css'
 import { AppShell, SECTIONS } from '@/components/AppShell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ComingSoon } from '@/pages/ComingSoon'
+import { EndgamesPage } from '@/pages/Endgames'
 import { ExplorePage } from '@/pages/Explore'
 import { OpeningsPage } from '@/pages/Openings'
 import { ReviewPage } from '@/pages/Review'
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: 'review/:gameId', element: <ReviewPage /> },
       { path: 'explore', element: <ExplorePage /> },
       { path: 'openings', element: <OpeningsPage /> },
+      { path: 'endgames', element: <EndgamesPage /> },
       ...soon.map((s) => ({ path: s.path.slice(1), element: <ComingSoon section={s} /> })),
       { path: '*', element: <Navigate to="/review" replace /> },
     ],
