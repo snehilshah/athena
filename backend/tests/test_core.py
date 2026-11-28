@@ -9,7 +9,9 @@ from athena import features as F
 from athena import tablebase as tb
 from athena.winprob import Judgement, format_cp, judge, win_percent_from_cp
 
-needs_engine = pytest.mark.skipif(shutil.which("stockfish") is None, reason="stockfish not installed")
+from athena.config import settings
+
+needs_engine = pytest.mark.skipif(shutil.which(settings().stockfish_path) is None, reason="stockfish not installed")
 
 
 def test_win_percent_shape():
