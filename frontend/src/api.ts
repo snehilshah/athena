@@ -87,6 +87,26 @@ export interface Job {
   error: string | null
 }
 
+export interface EngineLine {
+  uci: string[]
+  san: string
+  cp: number
+  eval: string // White's point of view, like the eval bar
+  win: number // side to move's winning chance
+}
+
+export interface Analysis {
+  fen: string
+  turn: Side
+  lines: EngineLine[]
+  opening: { eco: string; name: string } | null
+  tablebase: { result: 'win' | 'draw' | 'loss'; moves: { san: string; uci: string; result: 'win' | 'draw' | 'loss' }[] } | null
+  game_over: string | null
+}
+
+/** Explanation of one move outside a reviewed game (same fields the Explanation panel needs). */
+export type MoveExplanation = Omit<MoveReview, 'phase' | 'white_eval_after'>
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
   if (!r.ok) {
@@ -106,4 +126,8 @@ export const api = {
   game: (id: string) => call<GameDetail>(`/api/games/${encodeURIComponent(id)}`),
   startReview: (id: string) => call<Job>(`/api/games/${encodeURIComponent(id)}/review`, { method: 'POST' }),
   job: (id: string) => call<Job>(`/api/jobs/${id}`),
+  analyse: (fen: string, signal?: AbortSignal) =>
+    call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen }), signal }),
+  explain: (fen: string, uci: string, signal?: AbortSignal) =>
+    call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
 }

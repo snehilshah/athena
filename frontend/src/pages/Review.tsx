@@ -256,7 +256,8 @@ export function ReviewPage() {
                   </div>
                   <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
                     {review ? (
-                      <Explanation m={current} you={review.user_color} preview={preview} onPreview={setPreview} />
+                      <Explanation m={current} you={review.user_color} preview={preview} onPreview={setPreview}
+                        onTryInstead={current ? () => navigate(`/explore?fen=${encodeURIComponent(current.fen_before)}`) : undefined} />
                     ) : (
                       <p className="p-4 text-sm text-muted-foreground">Explanations appear after analysis.</p>
                     )}

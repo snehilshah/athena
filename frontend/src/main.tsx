@@ -7,6 +7,7 @@ import './index.css'
 import { AppShell, SECTIONS } from '@/components/AppShell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ComingSoon } from '@/pages/ComingSoon'
+import { ExplorePage } from '@/pages/Explore'
 import { ReviewPage } from '@/pages/Review'
 
 const soon = SECTIONS.flatMap((g) => g.items).filter((s) => s.soon)
@@ -18,6 +19,7 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="/review" replace /> },
       { path: 'review', element: <ReviewPage /> },
       { path: 'review/:gameId', element: <ReviewPage /> },
+      { path: 'explore', element: <ExplorePage /> },
       ...soon.map((s) => ({ path: s.path.slice(1), element: <ComingSoon section={s} /> })),
       { path: '*', element: <Navigate to="/review" replace /> },
     ],

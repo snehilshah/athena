@@ -22,10 +22,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import chesscom, db
+from . import chesscom, db, openings
+from . import tablebase as tb
 from .config import settings
-from .engine import Engine
+from .engine import Engine, Line
+from .explain import explain as explain_move
 from .review import review as review_game
+from .winprob import format_cp
 
 app = FastAPI(title="Athena", docs_url="/api/docs", openapi_url="/api/openapi.json")
 _db_lock = threading.Lock()
@@ -41,6 +44,35 @@ def _exec(sql: str, args: tuple = ()) -> None:
     with _db_lock:
         _conn.execute(sql, args)
         _conn.commit()
+
+
+# ---------------------------------------------------------------- shared engine
+
+class EngineService:
+    """One Stockfish process for the whole app. Each analysis takes the lock, so a running game
+    review and live Explore requests interleave instead of starting a second engine (no extra CPU)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._engine: Engine | None = None
+
+    def _get(self) -> Engine:
+        if self._engine is None:
+            self._engine = Engine(db.connect())
+        return self._engine
+
+    def analyse(self, board: chess.Board, nodes: int | None = None, multipv: int | None = None) -> list[Line]:
+        with self._lock:
+            lines = self._get().analyse(board, nodes=nodes, multipv=multipv)
+            self._get().commit()
+            return lines
+
+    def commit(self) -> None:
+        with self._lock:
+            self._get().commit()
+
+
+engine_service = EngineService()
 
 
 # ---------------------------------------------------------------- review jobs
@@ -64,11 +96,10 @@ def _run_job(job: Job, pgn: str) -> None:
     with _queue_lock:
         job.status = "running"
         try:
+            def progress(i: int, n: int) -> None:
+                job.done, job.total = i, n
+            rv = review_game(pgn, engine_service, settings().chesscom_username, progress=progress)  # type: ignore[arg-type]
             conn = db.connect()
-            with Engine(conn) as eng:
-                def progress(i: int, n: int) -> None:
-                    job.done, job.total = i, n
-                rv = review_game(pgn, eng, settings().chesscom_username, progress=progress)
             conn.execute("INSERT OR REPLACE INTO reviews(game_id, created, data) VALUES (?, ?, ?)",
                          (job.game_id, int(time.time()), json.dumps(rv.to_dict(), separators=(",", ":"))))
             conn.commit()
@@ -82,6 +113,32 @@ def _run_job(job: Job, pgn: str) -> None:
 
 class ImportPgn(BaseModel):
     pgn: str
+
+
+class AnalyseReq(BaseModel):
+    fen: str
+    multipv: int = 3
+
+
+class ExplainReq(BaseModel):
+    fen: str      # position before the move
+    uci: str
+
+
+def _board(fen: str) -> chess.Board:
+    try:
+        b = chess.Board(fen)
+    except ValueError as ex:
+        raise HTTPException(400, f"Bad FEN: {ex}") from ex
+    if not b.is_valid():
+        raise HTTPException(400, "That position isn't legal.")
+    return b
+
+
+def _line_json(board: chess.Board, line: Line) -> dict:
+    return {"uci": [m.uci() for m in line.pv[:12]], "san": board.san(line.move), "cp": line.cp,
+            "eval": format_cp(line.cp if board.turn == chess.WHITE else -line.cp),  # White's view, like the eval bar
+            "win": round(line.win, 1)}
 
 
 def _game_row(game_id: str) -> dict:
@@ -181,6 +238,51 @@ def job_status(job_id: str) -> dict:
     if not job:
         raise HTTPException(404, "job not found")
     return job.__dict__
+
+
+@app.post("/api/analyse")
+def analyse(body: AnalyseReq) -> dict:
+    """Engine lines + opening name + exact tablebase results for one position (Explore page)."""
+    board = _board(body.fen)
+    out: dict = {"fen": board.fen(), "turn": "white" if board.turn else "black", "lines": [], "opening": None,
+                 "tablebase": None, "game_over": None}
+    if board.is_game_over():
+        out["game_over"] = board.result(claim_draw=True)
+    else:
+        lines = engine_service.analyse(board, multipv=max(1, min(5, body.multipv)))
+        out["lines"] = [_line_json(board, l) for l in lines]
+    if op := openings.lookup(board):
+        out["opening"] = {"eco": op.eco, "name": op.name}
+    if tb.in_range(board) and not board.is_game_over():
+        res = tb.move_results(board)
+        best = max(res.values()) if res else None
+        out["tablebase"] = {
+            "result": tb.simple(best),
+            "moves": sorted(({"san": board.san(m), "uci": m.uci(), "result": tb.simple(r)} for m, r in res.items()),
+                            key=lambda x: {"win": 0, "draw": 1, "loss": 2}[x["result"]]),
+        }
+    return out
+
+
+@app.post("/api/explain")
+def explain_endpoint(body: ExplainReq) -> dict:
+    """Why a move is good or bad, in any position (same explainer as game review)."""
+    board = _board(body.fen)
+    try:
+        move = chess.Move.from_uci(body.uci)
+    except ValueError as ex:
+        raise HTTPException(400, "Bad move") from ex
+    if move not in board.legal_moves:
+        raise HTTPException(400, "Illegal move")
+    before = engine_service.analyse(board)
+    after_board = board.copy()
+    after_board.push(move)
+    after = engine_service.analyse(after_board) if not after_board.is_game_over() else []
+    ply = (board.fullmove_number - 1) * 2 + (1 if board.turn == chess.WHITE else 2)
+    exp = explain_move(board, move, before, after, ply=ply)
+    return {**exp.to_dict(), "fen_before": board.fen(), "fen_after": after_board.fen(), "uci": move.uci(),
+            "label": f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}...",
+            "ply": ply}
 
 
 # ---------------------------------------------------------------- frontend (built files)

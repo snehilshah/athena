@@ -8,6 +8,9 @@ A local chess-learning tool. It tells you *why* a move was good or bad, using on
 ./athena serve                 # opens the web interface at http://127.0.0.1:8765
 ```
 
+Sections: **Game review** (your chess.com games, explained move by move) and **Explore** (a free board:
+play any move, get a live eval and an explanation; "Try a different move here" in a review jumps to it).
+
 First time, or after UI changes: `pnpm --dir frontend install && pnpm --dir frontend build`.
 
 ### Command line (optional)

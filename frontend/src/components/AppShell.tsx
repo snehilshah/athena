@@ -28,7 +28,7 @@ export const SECTIONS: { label: string; items: Section[] }[] = [
   {
     label: 'Practice',
     items: [
-      { path: '/explore', title: 'Explore', icon: FlaskConical, soon: true,
+      { path: '/explore', title: 'Explore', icon: FlaskConical,
         blurb: 'Move pieces freely and get a live eval plus an explanation of your idea: "what if I had played this instead?"' },
       { path: '/openings', title: 'Openings', icon: BookOpen, soon: true,
         blurb: 'Your repertoire as a tree, what players at your rating actually reply, and practice against human-like deviations — learning plans, not memorising lines.' },
