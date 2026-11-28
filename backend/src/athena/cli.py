@@ -44,7 +44,7 @@ def doctor() -> None:
     try:
         with Engine() as e:
             name = e._engine.id.get("name", "?")
-        rows.append(("Stockfish", True, f"{name} ({s.threads} threads, {s.hash_mb} MB hash)"))
+        rows.append(("Stockfish", True, f"{name} ({s.threads} threads, {s.hash_mb} MB hash) — {s.stockfish_path}"))
     except Exception as ex:  # noqa: BLE001
         rows.append(("Stockfish", False, str(ex)))
     n = len(list(s.syzygy_dir.glob("*.rtbw"))) if s.syzygy_dir.exists() else 0
