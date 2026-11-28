@@ -30,7 +30,7 @@ export const SECTIONS: { label: string; items: Section[] }[] = [
     items: [
       { path: '/explore', title: 'Explore', icon: FlaskConical,
         blurb: 'Move pieces freely and get a live eval plus an explanation of your idea: "what if I had played this instead?"' },
-      { path: '/openings', title: 'Openings', icon: BookOpen, soon: true,
+      { path: '/openings', title: 'Openings', icon: BookOpen,
         blurb: 'Your repertoire as a tree, what players at your rating actually reply, and practice against human-like deviations — learning plans, not memorising lines.' },
       { path: '/endgames', title: 'Endgames', icon: ChessKing, soon: true,
         blurb: 'Classic positions (Lucena, Philidor, opposition…) played against the tablebase, with drills on the one move that saves or wins.' },

@@ -9,7 +9,17 @@ A local chess-learning tool. It tells you *why* a move was good or bad, using on
 ```
 
 Sections: **Game review** (your chess.com games, explained move by move) and **Explore** (a free board:
-play any move, get a live eval and an explanation; "Try a different move here" in a review jumps to it).
+play any move, get a live eval and an explanation; "Try a different move here" in a review jumps to it), and
+**Openings** (your repertoire built from your games, compared with masters and the engine, plus practice against
+Maia, a human-like opponent at ~1100–1500).
+
+Optional: to see what players *at your rating* play in Openings, create a free Lichess token (no permissions
+needed) at https://lichess.org/account/oauth/token/create and put it in `athena.local.toml` (git-ignored):
+
+```toml
+[lichess]
+token = "lip_..."
+```
 
 First time, or after UI changes: `pnpm --dir frontend install && pnpm --dir frontend build`.
 

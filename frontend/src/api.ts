@@ -107,6 +107,34 @@ export interface Analysis {
 /** Explanation of one move outside a reviewed game (same fields the Explanation panel needs). */
 export type MoveExplanation = Omit<MoveReview, 'phase' | 'white_eval_after'>
 
+export interface StatCell { share: number; score: number | null; games: number }
+
+export interface OpeningMove {
+  uci: string
+  san: string
+  you: { games: number; score: number } | null
+  masters: StatCell | null
+  band: StatCell | null
+  engine: { eval: string; win: number; rank: number | null } | null
+  tags: string[]
+}
+
+export interface OpeningNode {
+  fen: string
+  turn: Side
+  your_turn: boolean
+  opening: { eco: string; name: string } | null
+  reached: { games: number; score: number } | null
+  total_games: number
+  moves: OpeningMove[]
+  insights: string[]
+  eval: string | null
+  band_available: boolean
+  masters_games: number
+}
+
+export interface MaiaMove { uci: string; san: string; p: number }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
   if (!r.ok) {
@@ -126,6 +154,11 @@ export const api = {
   game: (id: string) => call<GameDetail>(`/api/games/${encodeURIComponent(id)}`),
   startReview: (id: string) => call<Job>(`/api/games/${encodeURIComponent(id)}/review`, { method: 'POST' }),
   job: (id: string) => call<Job>(`/api/jobs/${id}`),
+  openingNode: (color: Side, moves: string[], signal?: AbortSignal) =>
+    call<OpeningNode>('/api/openings/node', { method: 'POST', body: JSON.stringify({ color, moves }), signal }),
+  maia: (moves: string[], rating: number) =>
+    call<MaiaMove[]>('/api/maia', { method: 'POST', body: JSON.stringify({ moves, rating }) }),
+  syncMonths: (months: number) => call<{ added: number }>(`/api/games/sync?months=${months}`, { method: 'POST' }),
   analyse: (fen: string, signal?: AbortSignal) =>
     call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen }), signal }),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>
