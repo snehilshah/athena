@@ -38,6 +38,8 @@ class Explanation:
     found_only_move: bool = False
     only_gap: float = 0.0        # how much worse the 2nd-best move was (winning-chance points)
     played_best: bool = False
+    best_pv: list[str] = field(default_factory=list)        # UCI moves, for drawing/previewing on a board
+    refutation_pv: list[str] = field(default_factory=list)
 
     @property
     def loss(self) -> float:
@@ -52,6 +54,7 @@ class Explanation:
             "best": self.best_san, "headline": self.headline, "reasons": self.reasons, "best_line": self.best_line,
             "refutation": self.refutation, "alternatives": self.alternatives,
             "only_move": self.only_move, "found_only_move": self.found_only_move,
+            "best_pv": self.best_pv, "refutation_pv": self.refutation_pv,
         }
 
 
@@ -228,10 +231,12 @@ def explain(board: chess.Board, move: chess.Move, lines_before: list[Line], line
                       board.san(best.move) if best else None, headline="", played_best=played_is_best)
     if best:
         exp.best_line = line_text(board, best.pv)
+        exp.best_pv = [m.uci() for m in best.pv[:10]]
         exp.alternatives = [board.san(l.move) for l in lines_before[1:]
                             if best.win - l.win < 2.0 and l.move != move]
     if lines_after:
         exp.refutation = line_text(after, lines_after[0].pv)
+        exp.refutation_pv = [m.uci() for m in lines_after[0].pv[:10]]
 
     # Only-move detection (engine) — refined by the tablebase below when it applies.
     if len(lines_before) >= 2 and lines_before[0].win - lines_before[1].win >= ONLY_MOVE_GAP:

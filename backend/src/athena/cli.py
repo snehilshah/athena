@@ -212,5 +212,20 @@ def explain(fen: str = typer.Argument(..., help="Position (FEN) before the move"
     _print_move(MoveReview(0, board.turn, label, board.fen(), mv.uci(), "", e))
 
 
+@app.command()
+def serve(port: int = typer.Option(8765), open_browser: bool = typer.Option(True, "--open/--no-open")) -> None:
+    """Start the web interface on http://127.0.0.1:PORT"""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    url = f"http://127.0.0.1:{port}"
+    con.print(f"Athena running at [bold]{url}[/]  (Ctrl-C to stop)")
+    if open_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run("athena.api:app", host="127.0.0.1", port=port, log_level="warning")
+
+
 if __name__ == "__main__":
     app()

@@ -13,7 +13,7 @@ from . import features as F
 from . import openings
 from .engine import Engine, terminal_cp
 from .explain import Explanation, explain
-from .winprob import Judgement
+from .winprob import Judgement, format_cp
 
 
 @dataclass
@@ -34,8 +34,12 @@ class MoveReview:
         return self.exp.win_after if self.is_white else 100 - self.exp.win_after
 
     def to_dict(self) -> dict:
-        return {"ply": self.ply, "label": self.move_label, "fen_before": self.fen_before, "uci": self.uci,
-                "phase": self.phase, **self.exp.to_dict()}
+        after = chess.Board(self.fen_before)
+        after.push(chess.Move.from_uci(self.uci))
+        return {"ply": self.ply, "label": self.move_label, "fen_before": self.fen_before, "fen_after": after.fen(),
+                "uci": self.uci, "phase": self.phase,
+                "white_eval_after": format_cp(self.exp.cp_after if self.is_white else -self.exp.cp_after),
+                **self.exp.to_dict()}
 
 
 @dataclass

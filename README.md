@@ -4,16 +4,22 @@ A local chess-learning tool. It tells you *why* a move was good or bad, using on
 
 ## Daily use
 
-Run from `backend/` (or put `uv run --project ~/projects/athena/backend athena` in an alias):
+```
+./athena serve                 # opens the web interface at http://127.0.0.1:8765
+```
+
+First time, or after UI changes: `pnpm --dir frontend install && pnpm --dir frontend build`.
+
+### Command line (optional)
 
 ```
-uv run athena games            # your recent chess.com games, numbered
-uv run athena review 1         # review game #1: turning points + why
-uv run athena review 1 --all   # also every move with its judgement
-uv run athena review 1 --ply 17  # explain just one half-move (17 = White's 9th move)
-uv run athena review game.pgn  # any PGN file   (or `-` to paste a PGN, then Ctrl-D)
-uv run athena explain "<FEN>" Nf3   # explain one move in any position
-uv run athena doctor           # check engine, tablebases, data files
+./athena games            # your recent chess.com games, numbered
+./athena review 1         # review game #1: turning points + why
+./athena review 1 --all   # also every move with its judgement
+./athena review 1 --ply 17  # explain just one half-move (17 = White's 9th move)
+./athena review game.pgn  # any PGN file   (or `-` to paste a PGN, then Ctrl-D)
+./athena explain "<FEN>" Nf3   # explain one move in any position
+./athena doctor           # check engine, tablebases, data files
 ```
 
 ## How to read a review
@@ -40,7 +46,11 @@ backend/src/athena/
   tablebase.py       exact endgame results (Syzygy, 5 pieces or fewer)
   openings.py        opening names by position
   chesscom.py        chess.com public API import
+  api.py             HTTP API for the web interface
   cli.py             the `athena` command
+frontend/            React + shadcn/ui (Base UI) + Tailwind, themed from the Neovim cosmic-gleam colours
+  src/components/ui/ shadcn components (copied in, ours to modify: this grows into Athena's UI kit)
+  src/components/    Athena's screens: board, move list, explanation, win graph, summary
 ```
 
 ## SSD notes

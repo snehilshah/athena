@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --color-judge-best: var(--judge-best);
+    --color-judge-ok: var(--judge-ok);
+    --color-judge-inaccuracy: var(--judge-inaccuracy);
+    --color-judge-mistake: var(--judge-mistake);
+    --color-judge-blunder: var(--judge-blunder);
+    --color-judge-only: var(--judge-only);
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * Colours come from the user's Neovim themes (~/.config/nvim/colors):
+ *   light = cosmic-gleam-parchment (gruvbox-material light)
+ *   dark  = cosmic-gleam-new       (gruvbox-material medium, the active theme)
+ */
+:root {
+    --background: #f2e5bc;
+    --foreground: #4f3829;
+    --card: #ebdbb2;
+    --card-foreground: #4f3829;
+    --popover: #ebdbb2;
+    --popover-foreground: #4f3829;
+    --primary: #b47109;
+    --primary-foreground: #f2e5bc;
+    --secondary: #e8dab1;
+    --secondary-foreground: #4f3829;
+    --muted: #e8dab1;
+    --muted-foreground: #7c6f64;
+    --accent: #d5c4a1;
+    --accent-foreground: #4f3829;
+    --destructive: #c14a4a;
+    --border: #d5c4a1;
+    --input: #d5c4a1;
+    --ring: #b47109;
+    --chart-1: #6c782e;
+    --chart-2: #45707a;
+    --chart-3: #b47109;
+    --chart-4: #c35e0a;
+    --chart-5: #945e80;
+    --radius: 0.5rem;
+    --sidebar: #e8dab1;
+    --sidebar-foreground: #4f3829;
+    --sidebar-primary: #b47109;
+    --sidebar-primary-foreground: #f2e5bc;
+    --sidebar-accent: #dec98a;
+    --sidebar-accent-foreground: #4f3829;
+    --sidebar-border: #d5c4a1;
+    --sidebar-ring: #b47109;
+
+    --judge-best: #6c782e;
+    --judge-ok: #45707a;
+    --judge-inaccuracy: #b47109;
+    --judge-mistake: #c35e0a;
+    --judge-blunder: #c14a4a;
+    --judge-only: #4c7a5d;
+
+    --board-light: #ebdbb2;
+    --board-dark: #b5936a;
+    --board-highlight: rgba(180, 113, 9, 0.35);
+}
+
+.dark {
+    --background: #282828;
+    --foreground: #ebdbb2;
+    --card: #32302f;
+    --card-foreground: #ebdbb2;
+    --popover: #32302f;
+    --popover-foreground: #ebdbb2;
+    --primary: #d8a657;
+    --primary-foreground: #282828;
+    --secondary: #3c3836;
+    --secondary-foreground: #ebdbb2;
+    --muted: #3c3836;
+    --muted-foreground: #a89984;
+    --accent: #45403d;
+    --accent-foreground: #ebdbb2;
+    --destructive: #ea6962;
+    --border: #504945;
+    --input: #504945;
+    --ring: #d8a657;
+    --chart-1: #a9b665;
+    --chart-2: #7daea3;
+    --chart-3: #d8a657;
+    --chart-4: #e78a4e;
+    --chart-5: #d3869b;
+    --sidebar: #1d2021;
+    --sidebar-foreground: #ebdbb2;
+    --sidebar-primary: #d8a657;
+    --sidebar-primary-foreground: #282828;
+    --sidebar-accent: #32302f;
+    --sidebar-accent-foreground: #ebdbb2;
+    --sidebar-border: #3c3836;
+    --sidebar-ring: #d8a657;
+
+    --judge-best: #a9b665;
+    --judge-ok: #7daea3;
+    --judge-inaccuracy: #d8a657;
+    --judge-mistake: #e78a4e;
+    --judge-blunder: #ea6962;
+    --judge-only: #89b482;
+
+    --board-light: #d4be98;
+    --board-dark: #8f7458;
+    --board-highlight: rgba(216, 166, 87, 0.42);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* ---- chessground board in theme colours (replaces the brown board image) ---- */
+.cg-wrap cg-board {
+  background-color: var(--board-light) !important;
+  background-image: conic-gradient(var(--board-dark) 90deg, transparent 90deg 180deg, var(--board-dark) 180deg 270deg, transparent 270deg) !important;
+  background-size: 25% 25% !important;
+  background-repeat: repeat !important;
+}
+cg-board square.last-move { background-color: var(--board-highlight); }
+cg-board square.check { background: radial-gradient(ellipse at center, rgba(234, 105, 98, 1) 0%, rgba(234, 105, 98, 0.6) 30%, rgba(234, 105, 98, 0) 75%); }
+.cg-wrap coords { color: var(--board-dark); font-weight: 600; }
+.cg-wrap coords.ranks coord:nth-child(odd), .cg-wrap coords.files coord:nth-child(even) { color: var(--board-light); }

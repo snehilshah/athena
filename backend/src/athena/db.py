@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS archives (   -- chess.com monthly archives already fe
     complete   INTEGER NOT NULL          -- 1 once the month is over (never refetch)
 );
 
+CREATE TABLE IF NOT EXISTS reviews (    -- finished reviews, so a game re-opens instantly
+    game_id  TEXT PRIMARY KEY,
+    created  INTEGER NOT NULL,
+    data     TEXT NOT NULL               -- JSON (GameReview.to_dict)
+);
+
 CREATE TABLE IF NOT EXISTS evals (
     epd     TEXT PRIMARY KEY,            -- position without move counters
     nodes   INTEGER NOT NULL,          -- engine work budget used
@@ -44,7 +50,7 @@ CREATE TABLE IF NOT EXISTS evals (
 def connect(path: Path | None = None) -> sqlite3.Connection:
     path = path or settings().db_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")

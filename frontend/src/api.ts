@@ -1,0 +1,109 @@
+// Types and calls for the Athena Python API (backend/src/athena/api.py).
+
+export type Side = 'white' | 'black'
+export type Judgement = 'best' | 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder'
+
+export interface GameSummary {
+  id: string
+  source: string
+  url: string | null
+  white: string
+  black: string
+  white_elo: number | null
+  black_elo: number | null
+  result: string
+  time_class: string | null
+  end_time: number | null
+  you: Side | null
+  outcome: 'win' | 'loss' | 'draw' | null
+  reviewed: boolean
+}
+
+export interface GameMove {
+  ply: number
+  label: string
+  san: string
+  uci: string
+  fen_after: string
+}
+
+export interface MoveReview {
+  ply: number
+  label: string
+  fen_before: string
+  fen_after: string
+  uci: string
+  phase: 'opening' | 'middlegame' | 'endgame'
+  san: string
+  color: Side
+  judgement: Judgement
+  win_before: number
+  win_after: number
+  loss: number
+  eval_before: string
+  eval_after: string
+  white_eval_after: string
+  best: string | null
+  headline: string
+  reasons: string[]
+  best_line: string
+  refutation: string
+  alternatives: string[]
+  only_move: boolean
+  found_only_move: boolean
+  best_pv: string[]
+  refutation_pv: string[]
+}
+
+export interface Moment {
+  ply: number
+  kind: string
+  note: string
+}
+
+export interface Review {
+  user_color: Side | null
+  opening: string | null
+  eco: string | null
+  left_book_ply: number
+  moves: MoveReview[]
+  moments: Moment[]
+  white_curve: number[]
+}
+
+export interface GameDetail extends GameSummary {
+  start_fen: string
+  headers: Record<string, string>
+  moves: GameMove[]
+  review: Review | null
+}
+
+export interface Job {
+  id: string
+  game_id: string
+  status: 'queued' | 'running' | 'done' | 'error'
+  done: number
+  total: number
+  error: string | null
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`
+    try {
+      msg = (await r.json()).detail ?? msg
+    } catch { /* not JSON */ }
+    throw new Error(msg)
+  }
+  return r.json() as Promise<T>
+}
+
+export const api = {
+  games: () => call<GameSummary[]>('/api/games'),
+  sync: () => call<{ added: number }>('/api/games/sync', { method: 'POST' }),
+  importPgn: (pgn: string) => call<{ id: string }>('/api/games/import', { method: 'POST', body: JSON.stringify({ pgn }) }),
+  game: (id: string) => call<GameDetail>(`/api/games/${encodeURIComponent(id)}`),
+  startReview: (id: string) => call<Job>(`/api/games/${encodeURIComponent(id)}/review`, { method: 'POST' }),
+  job: (id: string) => call<Job>(`/api/jobs/${id}`),
+}
