@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleHelp, FlipVertical2, Moon, Sun, X, Microscope } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleHelp, FlipVertical2, Microscope, X } from 'lucide-react'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { toast } from 'sonner'
 import { api, type GameDetail, type GameSummary, type Job } from '@/api'
@@ -16,13 +17,16 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Toaster } from '@/components/ui/sonner'
 
 const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'orange', blunder: 'red' }
 
-export default function App() {
+/** Game review: /review/:gameId?ply=17 */
+export function ReviewPage() {
+  const { gameId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+
   const [games, setGames] = useState<GameSummary[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
   const [game, setGame] = useState<GameDetail | null>(null)
   const [ply, setPly] = useState(0)
   const [orientation, setOrientation] = useState<'white' | 'black'>('white')
@@ -30,43 +34,38 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [tab, setTab] = useState('move')
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
 
   const loadGames = useCallback(() => api.games().then(setGames), [])
-  const pendingPly = useRef<number | null>(null) // ply from a shared link, applied once the game loads
   useEffect(() => {
     loadGames().catch((e) => toast.error(`Can't reach the Athena server: ${e.message}`))
   }, [loadGames])
 
-  const openGame = useCallback(async (id: string) => {
-    setSelected(id)
-    setPreview(null)
-    const g = await api.game(id)
-    setGame(g)
-    const startPly = Math.min(pendingPly.current ?? 0, g.moves.length)
-    setPly(startPly)
-    pendingPly.current = null
-    setOrientation(g.you ?? 'white')
-    setTab(g.review && !startPly ? 'summary' : 'move')
-  }, [])
-
-  // ---- shareable links: #game=<id>&ply=<n>
+  // ---- load the game named in the URL
   useEffect(() => {
-    const h = new URLSearchParams(location.hash.slice(1))
-    const id = h.get('game')
-    if (id) {
-      pendingPly.current = Number(h.get('ply') ?? 0)
-      openGame(id).catch(() => toast.error('Game in link not found'))
+    if (!gameId) {
+      setGame(null)
+      return
     }
-  }, [openGame])
+    let cancelled = false
+    api.game(gameId).then((g) => {
+      if (cancelled) return
+      const startPly = Math.min(Number(params.get('ply') ?? 0), g.moves.length)
+      setGame(g)
+      setPreview(null)
+      setPly(startPly)
+      setOrientation(g.you ?? 'white')
+      setTab(g.review && !startPly ? 'summary' : 'move')
+    }).catch(() => toast.error('Game not found'))
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the game changes, not on every ply
+  }, [gameId])
+
+  // keep ?ply= in the URL so any move can be linked to
   useEffect(() => {
-    if (game) history.replaceState(null, '', `#game=${encodeURIComponent(game.id)}&ply=${ply}`)
-  }, [game, ply])
+    if (game) setParams(ply ? { ply: String(ply) } : {}, { replace: true })
+  }, [game, ply, setParams])
+
+  const openGame = (id: string) => navigate(`/review/${encodeURIComponent(id)}`)
 
   // ---- review job polling
   useEffect(() => {
@@ -76,9 +75,8 @@ export default function App() {
       setJob(j)
       if (j.status === 'done') {
         toast.success('Review ready')
-        if (selected === j.game_id) {
-          const g = await api.game(j.game_id)
-          setGame(g)
+        if (gameId === j.game_id) {
+          setGame(await api.game(j.game_id))
           setTab('summary')
         }
         loadGames()
@@ -87,12 +85,7 @@ export default function App() {
       }
     }, 1000)
     return () => clearInterval(t)
-  }, [job, selected, loadGames])
-
-  const startReview = async () => {
-    if (!game) return
-    setJob(await api.startReview(game.id))
-  }
+  }, [job, gameId, loadGames])
 
   // ---- what the board shows
   const n = game?.moves.length ?? 0
@@ -136,7 +129,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('textarea, input')) return
+      if ((e.target as HTMLElement).closest('textarea, input, [role="dialog"]')) return
       if (e.key === 'ArrowLeft') step(-1)
       else if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'Home') { setPreview(null); setPly(0) }
@@ -157,13 +150,10 @@ export default function App() {
   }
 
   const reviewing = job && job.game_id === game?.id && (job.status === 'queued' || job.status === 'running')
-  const title = game
-    ? `${game.white}${game.white_elo ? ` (${game.white_elo})` : ''} – ${game.black}${game.black_elo ? ` (${game.black_elo})` : ''}`
-    : 'Athena'
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <GameList games={games} selected={selected} onSelect={(id) => openGame(id)}
+    <div className="flex min-h-0 flex-1">
+      <GameList games={games} selected={gameId ?? null} onSelect={openGame}
         onSync={async () => {
           try {
             const r = await api.sync()
@@ -176,22 +166,29 @@ export default function App() {
         onImport={async (pgn) => {
           const { id } = await api.importPgn(pgn)
           await loadGames()
-          await openGame(id)
+          openGame(id)
         }} />
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
-          <div className="truncate font-medium">{title}</div>
-          {game && <div className="text-sm text-muted-foreground">{game.result} · {game.time_class ?? game.source}</div>}
-          <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => setHelpOpen(true)} title="How to read a review"><CircleHelp /></Button>
-            <Button variant="ghost" size="icon" onClick={() => setDark(!dark)} title="Toggle light / dark">{dark ? <Sun /> : <Moon />}</Button>
-          </div>
-        </header>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4">
+          {game ? (
+            <>
+              <div className="truncate text-sm font-medium">
+                {game.white}{game.white_elo ? ` (${game.white_elo})` : ''} – {game.black}{game.black_elo ? ` (${game.black_elo})` : ''}
+              </div>
+              <div className="text-xs text-muted-foreground">{game.result} · {game.time_class ?? game.source}</div>
+            </>
+          ) : (
+            <div className="text-sm text-muted-foreground">No game selected</div>
+          )}
+          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setHelpOpen(true)}>
+            <CircleHelp /> How to read this
+          </Button>
+        </div>
 
         {!game || !view ? (
-          <div className="flex flex-1 items-center justify-center text-muted-foreground">
-            Pick a game on the left, or sync your chess.com games.
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            Pick a game from the list, or press Sync to fetch your chess.com games.
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 gap-4 p-4">
@@ -231,8 +228,8 @@ export default function App() {
                 <div className="space-y-3 rounded-lg border bg-card p-4">
                   <div className="font-medium">This game hasn't been analysed yet</div>
                   <p className="text-sm text-muted-foreground">
-                    Stockfish checks every position, then Athena explains each turning point. Takes about a minute and
-                    runs on 4 CPU threads at low priority. Results are saved, so it only happens once per game.
+                    Stockfish checks every position, then Athena explains each turning point. Takes about a minute on
+                    4 CPU threads at low priority. Results are saved, so it only happens once per game.
                   </p>
                   {reviewing ? (
                     <div className="space-y-1">
@@ -242,7 +239,7 @@ export default function App() {
                       </div>
                     </div>
                   ) : (
-                    <Button onClick={startReview}><Microscope /> Analyse this game</Button>
+                    <Button onClick={async () => setJob(await api.startReview(game.id))}><Microscope /> Analyse this game</Button>
                   )}
                 </div>
               )}
@@ -253,7 +250,7 @@ export default function App() {
                   <TabsTrigger value="summary" disabled={!review}>Game summary</TabsTrigger>
                 </TabsList>
                 <TabsContent value="move" className="flex min-h-0 flex-1 flex-col gap-3">
-                  {/* fixed-height move table on top, so it never jumps; the explanation fills the rest and scrolls */}
+                  {/* fixed-height move table on top so it never jumps; the explanation fills the rest and scrolls */}
                   <div className="h-[40%] min-h-48 shrink-0 overflow-hidden rounded-lg border bg-card">
                     <MoveList moves={game.moves} review={review?.moves ?? null} ply={ply} onSelect={goto} />
                   </div>
@@ -274,9 +271,8 @@ export default function App() {
             </div>
           </div>
         )}
-      </main>
+      </div>
       <Help open={helpOpen} onOpenChange={setHelpOpen} />
-      <Toaster position="bottom-right" theme={dark ? 'dark' : 'light'} />
     </div>
   )
 }

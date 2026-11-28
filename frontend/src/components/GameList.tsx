@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ClipboardPaste, RefreshCw, CheckCircle2 } from 'lucide-react'
+import { ChessKing, ClipboardPaste, RefreshCw, CheckCircle2 } from 'lucide-react'
 import type { GameSummary } from '@/api'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -23,7 +23,7 @@ const OUTCOME = {
 } as const
 
 const wash = (color: string) =>
-  `linear-gradient(90deg, transparent 35%, color-mix(in oklab, ${color} 13%, transparent))`
+  `linear-gradient(90deg, color-mix(in oklab, ${color} 4%, transparent), color-mix(in oklab, ${color} 12%, transparent))`
 
 export function GameList({ games, selected, onSelect, onSync, onImport }: Props) {
   const [syncing, setSyncing] = useState(false)
@@ -52,9 +52,8 @@ export function GameList({ games, selected, onSelect, onSync, onImport }: Props)
   }
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-      <div className="px-4 pt-4 pb-2 text-lg font-semibold tracking-wide text-sidebar-primary">Athena</div>
-      <div className="flex gap-2 px-3 pb-3">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r">
+      <div className="flex gap-2 p-3">
         <Button size="sm" variant="secondary" className="flex-1" disabled={syncing} onClick={sync}
           title="Fetch your latest games from chess.com">
           <RefreshCw className={cn(syncing && 'animate-spin')} /> Sync
@@ -77,19 +76,19 @@ export function GameList({ games, selected, onSelect, onSync, onImport }: Props)
                 <button onClick={() => onSelect(g.id)}
                   style={g.outcome ? { backgroundImage: wash(OUTCOME[g.outcome].color) } : undefined}
                   className={cn(
-                    'w-full rounded-md px-3 py-2 text-left transition-colors hover:bg-sidebar-accent',
-                    selected === g.id && 'bg-sidebar-accent ring-1 ring-sidebar-primary/40',
+                    'w-full rounded-md px-3 py-2 text-left transition-colors hover:bg-accent',
+                    selected === g.id && 'bg-accent ring-1 ring-primary/40',
                   )}>
                   <div className="flex items-center gap-2">
                     {g.you && (
-                      <span title={`You played ${g.you}`}
-                        className={cn('size-2.5 shrink-0 rounded-[3px] border border-foreground/30',
-                          g.you === 'white' ? 'bg-[#ebdbb2]' : 'bg-[#1d2021]')} />
+                      <ChessKing aria-label={`You played ${g.you}`} strokeWidth={1.6}
+                        className={cn('size-4 shrink-0',
+                          g.you === 'white' ? 'fill-[#ebdbb2] stroke-[#3c3836]' : 'fill-[#1d2021] stroke-[#a89984]')} />
                     )}
                     <span className="truncate text-sm font-medium">{g.you ? opp : `${g.white} – ${g.black}`}</span>
                     {oppElo && <span className="ml-auto font-mono text-xs text-muted-foreground">{oppElo}</span>}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 pl-[18px] text-xs text-muted-foreground">
+                  <div className="mt-0.5 flex items-center gap-1.5 pl-6 text-xs text-muted-foreground">
                     <span>{g.time_class ?? g.source}</span>
                     <span>·</span>
                     <span>{date}</span>
