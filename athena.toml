@@ -1,0 +1,18 @@
+# Athena settings. Paths are relative to this file.
+
+[player]
+chesscom_username = "fragileintelligence"
+
+[engine]
+# Stockfish keeps its hash table in RAM only. Keep Hash modest so the machine never swaps
+# (swap = SSD writes). 15 GB RAM machine, ~8 GB usually in use.
+# threads: fewer = cooler and quieter but slower. 4 of 16 keeps the laptop cool.
+threads = 4
+nice = 10        # run the engine at low priority so the rest of the system stays responsive
+hash_mb = 512
+nodes = 1500000  # work budget per position (~0.5 s). Fixed depth explodes in tactical positions.
+max_depth = 22
+multipv = 3      # candidate moves per position
+
+[paths]
+data = "data"
