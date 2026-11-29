@@ -6,7 +6,7 @@ import { markOf } from '@/components/MoveMark'
 
 /** The verdict on a move, shown as a small coloured badge on the moved piece (like chess.com). */
 export type BadgeKind =
-  | 'only' | 'fastest' | 'best' | 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder'
+  | 'only' | 'fastest' | 'holds' | 'best' | 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder'
   | 'slip' | 'loses' | 'lost' | 'right' | 'wrong' | 'alt' | 'shown'
 
 export interface BoardBadge { square: Key; kind: BadgeKind }
@@ -16,7 +16,8 @@ const G = (s: string) => <span className="font-mono text-[11px] leading-none fon
 // Gruvbox colours: blue = only move, green = best/fastest, aqua = good, yellow/orange/red = errors.
 export const BADGE: Record<BadgeKind, { bg: string; icon: ReactNode; title: string }> = {
   only: { bg: '#458588', icon: <Zap className="size-3.5" />, title: 'The only move that works' },
-  fastest: { bg: '#98971a', icon: <Zap className="size-3.5" />, title: 'Fastest win' },
+  fastest: { bg: '#98971a', icon: <Zap className="size-3.5" />, title: 'Best: fastest win' },
+  holds: { bg: '#98971a', icon: <Zap className="size-3.5" />, title: 'Best: keeps the draw' },
   best: { bg: '#98971a', icon: <Star className="size-3.5" />, title: 'Best move' },
   good: { bg: '#689d6a', icon: <Check className="size-3.5" />, title: 'Good' },
   ok: { bg: '#7c6f64', icon: <Check className="size-3.5" />, title: 'OK' },
@@ -34,8 +35,7 @@ export const BADGE: Record<BadgeKind, { bg: string; icon: ReactNode; title: stri
 
 /** The badge for an endgame move (tablebase verdict). */
 export function egBadge(g: EgGrade): BadgeKind {
-  const m = markOf(g)
-  return m === 'slip' ? 'slip' : m
+  return markOf(g)
 }
 
 /** The badge for a judged move (engine verdict). */

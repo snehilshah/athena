@@ -392,8 +392,8 @@ export function EndgamesPage() {
   const badgeGrade = shownEntry?.grade
   const badgeSq = shownEntry?.last?.slice(2, 4) as Key | undefined
   const badge = badgeGrade && badgeSq && pieceAt(boardFen, badgeSq) ? { square: badgeSq, kind: egBadge(badgeGrade) } : null
-  const badgeTitle = badgeGrade && badge?.kind === 'good' && badgeGrade.before === 'win' && badgeGrade.best_san
-    ? `Good, but ${badgeGrade.best_san} wins faster` : undefined
+  const badgeTitle = badgeGrade && badge?.kind === 'good' && badgeGrade.best_san
+    ? `Wins, but ${badgeGrade.best_san} is faster` : undefined
   const boardLast = pv ? pv.last : sandbox ? sbEntry?.last : current?.last
 
   // eval bar: the exact tablebase result of the position on the board (1-0 / ½ / 0-1)
