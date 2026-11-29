@@ -234,7 +234,7 @@ export function OpeningsPage() {
   const barLabel = (nodeFresh ? node.eval ?? ''
     : lastGraded ? (lastGraded.exp.color === 'white' ? lastGraded.exp.eval_after : flip(lastGraded.exp.eval_after)) : '').replace(/^\+/, '')
   const hideGuide = () => { setGuide(false); localStorage.setItem(GUIDE_KEY, '1') }
-  const title = node?.opening?.name ?? (cursor ? 'Unnamed position' : 'Starting position')
+  const title = node?.opening?.name ?? node?.came_from?.name ?? (cursor ? 'Your own line' : 'Starting position')
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -288,6 +288,7 @@ export function OpeningsPage() {
                 disabled={inPractice} title="Switch sides"
                 onClick={() => { setColor(color === 'white' ? 'black' : 'white'); setOrientation(color === 'white' ? 'black' : 'white') }}>{color}</button>
               {' '}· {node?.your_turn === false ? 'their move' : 'your move'}
+              {!node?.opening && node?.came_from?.left_at && <> · left it at <span className="font-mono">{node.came_from.left_at}</span></>}
             </div>
           </PanelSection>
 

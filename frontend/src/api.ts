@@ -132,6 +132,7 @@ export interface OpeningNode {
   turn: Side
   your_turn: boolean
   opening: { eco: string; name: string } | null
+  came_from: { eco: string; name: string; left_at: string | null } | null
   reached: { games: number; score: number } | null
   total_games: number
   moves: OpeningMove[]

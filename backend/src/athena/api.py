@@ -473,9 +473,22 @@ def opening_node(body: NodeReq) -> dict:
             insights.append(f"You struggle against {r['san']}: {r['you']['score']}% in {r['you']['games']} games. Click it.")
 
     op = openings.lookup(board)
+    # no name for this exact position: the last named opening on the way here, and the move that left it
+    came_from = None
+    if not op and body.moves:
+        b, last, last_ply = chess.Board(), None, 0
+        sans = []
+        for i, u in enumerate(body.moves, start=1):
+            m = chess.Move.from_uci(u)
+            sans.append((f"{b.fullmove_number}." if b.turn == chess.WHITE else f"{b.fullmove_number}...") + b.san(m))
+            b.push(m)
+            if o := openings.lookup(b):
+                last, last_ply = o, i
+        if last:
+            came_from = {"eco": last.eco, "name": last.name, "left_at": sans[last_ply] if last_ply < len(sans) else None}
     return {
         "fen": board.fen(), "turn": "white" if board.turn else "black", "your_turn": your_turn,
-        "opening": {"eco": op.eco, "name": op.name} if op else None,
+        "opening": {"eco": op.eco, "name": op.name} if op else None, "came_from": came_from,
         "reached": {"games": node.games, "score": round(100 * node.points / node.games)} if node else None,
         "total_games": rep.game_count, "moves": ordered[:12], "insights": insights,
         "eval": format_cp(best.cp if board.turn == chess.WHITE else -best.cp) if best else None,
