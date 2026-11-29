@@ -1,6 +1,7 @@
 import type { GameDetail, MoveReview, Review } from '@/api'
 import { MOMENT_TITLES, moveColor } from '@/judgement'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Fig } from '@/components/San'
 
 interface Props {
   game: GameDetail
@@ -44,7 +45,7 @@ export function Summary({ game, review, onSelect }: Props) {
               <button key={mo.ply} onClick={() => onSelect(mo.ply)}
                 className="flex w-full flex-col rounded-md border px-3 py-2 text-left transition-colors hover:bg-accent">
                 <span className="flex items-baseline gap-2">
-                  <span className="font-mono font-semibold" style={{ color: moveColor(m) }}>{m.label}{m.san}</span>
+                  <span className="font-mono font-semibold" style={{ color: moveColor(m) }}>{m.label}<Fig san={m.san} /></span>
                   <span className="text-sm">{MOMENT_TITLES[mo.kind] ?? mo.kind}</span>
                 </span>
                 <span className="text-xs text-muted-foreground">{mo.note}</span>

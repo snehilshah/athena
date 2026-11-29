@@ -1,5 +1,6 @@
 import { createElement, useState } from 'react'
 import { Board } from '@/components/Board'
+import { Fig } from '@/components/San'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { BOARD_COLORS, PIECE_SETS, pieceUrl, setBoardStyle, useBoardStyle } from '@/lib/boardStyle'
@@ -49,6 +50,11 @@ export function BoardSettings({ open, onOpenChange }: { open: boolean; onOpenCha
         <label className="flex items-center justify-between text-sm">
           Best / good / mistake marks on moves
           <Switch checked={style.verdicts} onCheckedChange={(v) => setBoardStyle({ verdicts: v })} />
+        </label>
+
+        <label className="flex items-center justify-between text-sm">
+          <span>Piece icons in moves (<Fig san="Nf3" /> instead of Nf3)</span>
+          <Switch checked={style.figurine} onCheckedChange={(v) => setBoardStyle({ figurine: v })} />
         </label>
 
         <label className="flex items-center justify-between text-sm">

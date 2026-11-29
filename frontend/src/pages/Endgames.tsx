@@ -21,6 +21,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { Fig, FigText } from '@/components/San'
 
 type Status = 'ongoing' | 'solved' | 'failed'
 interface Entry { fen: string; last?: string; grade?: EgGrade; status?: Status; pending?: boolean }
@@ -56,7 +57,7 @@ function fromMistake(m: EndgameMistake): Drill {
     key: `mine:${m.game_id}`, title: `vs ${m.opponent}, move ${m.label.replace(/\.+$/, '')}`,
     subtitle: 'From your games', fen: m.fen, you: m.you, goal: m.goal,
     idea: `In your game, ${m.label}${m.played} turned ${RESULT_WORD[m.from]} into ${RESULT_WORD[m.to]}.\nFind the move that keeps it.`,
-    answer: `${m.keepers.length === 1 ? 'The only move' : 'Moves'} that kept ${RESULT_WORD[m.from]}: ${m.keepers.join(', ')}.`,
+    answer: `${m.keepers.length === 1 ? 'The only move' : 'Moves'} that kept ${RESULT_WORD[m.from]}: ${m.keepers.join(", ")}.`,
     hold: 8,
   }
 }
@@ -367,7 +368,7 @@ export function EndgamesPage() {
           <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
             className={cn('inline-flex shrink-0 items-center gap-0.5 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold',
               i > at && 'opacity-50')}>
-            {label && <span className="text-muted-foreground">{label}</span>}{st.san}
+            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} />
             {h.grade && <MoveMark grade={h.grade} />}
           </button>
         )
@@ -538,8 +539,8 @@ export function EndgamesPage() {
               <PanelBody>
                 {drill && (
                   <div className="space-y-2 rounded-md bg-muted/40 p-3">
-                    <ul className="space-y-1 text-sm">{drill.idea.split('\n').map((t, i) => <li key={i}>{t}</li>)}</ul>
-                    {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
+                    <ul className="space-y-1 text-sm">{drill.idea.split('\n').map((t, i) => <li key={i}><FigText text={t} /></li>)}</ul>
+                    {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p><FigText text={drill.answer} /></p></Spoiler>}
                   </div>
                 )}
                 {sandbox ? (
@@ -583,7 +584,7 @@ export function EndgamesPage() {
                           <button key={m.uci} onClick={() => sbMove(m.uci)}
                             className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs hover:bg-accent',
                               r === 'win' ? 'text-judge-best' : r === 'loss' ? 'text-judge-blunder' : '')}>
-                            {m.san}
+                            <Fig san={m.san} />
                           </button>
                         ))}
                       </div>

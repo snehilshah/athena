@@ -23,6 +23,7 @@ import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
 import { reviewBadge } from '@/components/MoveBadge'
 import { useBoardStyle } from '@/lib/boardStyle'
+import { Fig } from '@/components/San'
 
 /**
  * Explore: a free board. Play any move (or click an engine line) and get a live eval plus
@@ -247,7 +248,7 @@ export function ExplorePage() {
                 ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 className={cn('shrink-0 rounded px-1 hover:bg-accent', i + 1 === cursor && 'bg-primary/20 font-semibold',
                   i + 1 > cursor && 'text-muted-foreground')}>
-                {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
               </button>
             ))}
           </MoveStrip>

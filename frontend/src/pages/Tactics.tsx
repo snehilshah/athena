@@ -23,6 +23,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { Fig, FigText } from '@/components/San'
 
 /** A position in the puzzle. `mark`: how the move into it was judged. */
 interface Entry {
@@ -347,7 +348,7 @@ export function TacticsPage() {
           <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
             className={cn('shrink-0 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
               h.mark && MARK_CLASS[h.mark])}>
-            {label && <span className="text-muted-foreground">{label}</span>}{st.san}
+            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} />
           </button>
         )
       })}
@@ -534,7 +535,7 @@ function PuzzleBrief({ puzzle, done }: { puzzle: Puzzle; done: boolean }) {
       {puzzle.source === 'mine' ? (
         <>
           <p className="font-medium">{puzzle.kind === 'punish' ? 'Your opponent just made a mistake. Punish it!' : 'Find the move you missed.'}</p>
-          <p className="leading-relaxed text-muted-foreground">{puzzle.note}</p>
+          <p className="leading-relaxed text-muted-foreground"><FigText text={puzzle.note ?? ""} /></p>
         </>
       ) : (
         puzzle.moves.length > 2 && <p className="text-muted-foreground">{Math.floor(puzzle.moves.length / 2)} moves to find</p>
@@ -567,7 +568,7 @@ function Progressline({ history, upto }: { history: Entry[]; upto: number }) {
           <span key={i} className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-xs',
             ok ? 'text-judge-best' : h.mark === 'shown' ? 'text-primary' : h.mark === 'alt' ? 'text-judge-inaccuracy' : 'text-judge-blunder')}>
             {ok ? <CheckCircle2 className="size-3" /> : h.mark === 'shown' ? <Eye className="size-3" /> : <CircleX className="size-3" />}
-            {st?.label}{st?.san}
+            {st?.label}<Fig san={st?.san ?? ""} />
           </span>
         )
       })}
@@ -613,7 +614,7 @@ function WrongVerdict({ entry, before, solution, opponent, preview, onPreview, o
         <div className="text-xs font-medium text-muted-foreground">How {opponent} makes you pay</div>
         {punish.length > 0 && (
           <ul className="space-y-1.5 leading-relaxed">
-            {punish.map((r, i) => <li key={i} className="flex gap-2"><span className="text-judge-blunder">•</span><span>{r}</span></li>)}
+            {punish.map((r, i) => <li key={i} className="flex gap-2"><span className="text-judge-blunder">•</span><span><FigText text={r} /></span></li>)}
           </ul>
         )}
         <LineChips title="Step through it (engine's best play)" base={entry.fen} ucis={exp.refutation_pv} preview={preview} onPreview={onPreview} />
@@ -626,7 +627,7 @@ function WrongVerdict({ entry, before, solution, opponent, preview, onPreview, o
       )}
       <Spoiler id={`${before}|${entry.last}`} label="Show the answer">
         <p>The puzzle move: <span className="font-mono font-semibold text-judge-best">{answer}</span></p>
-        {(exp.answer_reasons ?? []).map((r, i) => <p key={i} className="leading-relaxed text-muted-foreground">{r}</p>)}
+        {(exp.answer_reasons ?? []).map((r, i) => <p key={i} className="leading-relaxed text-muted-foreground"><FigText text={r} /></p>)}
         <Button variant="outline" size="sm" className="h-auto w-full justify-start py-1.5 whitespace-normal"
           onClick={() => onPreview({ title: 'Before your move', base: before, ucis: [], idx: -1, compare: { played: entry.last!, best: solution } })}>
           Show on the board: <span className="text-judge-blunder">{san}</span> vs <span className="text-judge-best">{answer}</span>
@@ -659,7 +660,7 @@ function SolvedVerdict({ puzzle, outcome, shown, exp, preview, onPreview }: {
         {exp ? (
           <ul className="space-y-1.5 leading-relaxed">
             {exp.reasons.filter((r) => !r.startsWith('This was the only good move') && !r.startsWith('Eval ')).map((r, i) => (
-              <li key={i} className="flex gap-2"><span className="text-judge-best">•</span><span>{r}</span></li>
+              <li key={i} className="flex gap-2"><span className="text-judge-best">•</span><span><FigText text={r} /></span></li>
             ))}
             {exp.only_move && <li className="flex gap-2"><span className="text-judge-best">•</span><span>It was the only good move here: everything else was clearly worse.</span></li>}
           </ul>

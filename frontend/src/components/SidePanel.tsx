@@ -3,6 +3,7 @@ import type { EngineLine } from '@/api'
 import { playLine } from '@/chess'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
+import { Fig } from '@/components/San'
 
 /*
  * Athena's right-hand panel. Its layout never moves:
@@ -70,7 +71,7 @@ export function EngineLines({ fen, lines, rows, onPlay, evalText = (e) => e, pla
               {steps.map((s, j) => (
                 <button key={j} onClick={() => onPlay?.(l.uci.slice(0, j + 1))} title="Play up to this move"
                   className={cn('shrink-0 rounded px-0.5 hover:bg-accent', j === 0 && 'font-semibold text-primary')}>
-                  {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
+                  {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
                 </button>
               ))}
             </div>

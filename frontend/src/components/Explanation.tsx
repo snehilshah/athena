@@ -4,6 +4,7 @@ import { FlaskConical } from 'lucide-react'
 import { JUDGEMENT } from '@/judgement'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Fig, FigList, FigText } from '@/components/San'
 
 export type { Preview } from '@/components/LineChips'
 
@@ -41,7 +42,7 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
         <Badge style={{ background: m.found_only_move ? 'var(--judge-only)' : j.color }} className="text-background">
           {m.found_only_move ? 'Only move!' : j.label}
         </Badge>
-        <span className="font-mono text-lg font-semibold">{m.label}{m.san}</span>
+        <span className="font-mono text-lg font-semibold">{m.label}<Fig san={m.san} /></span>
         {you && <span className="text-xs text-muted-foreground">{mine ? 'your move' : "opponent's move"}</span>}
       </div>
 
@@ -53,7 +54,7 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
 
       <ul className="space-y-2 text-sm leading-relaxed">
         {m.reasons.map((r, i) => (
-          <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{r}</span></li>
+          <li key={i} className="flex gap-2"><span className="text-primary">•</span><span><FigText text={r} /></span></li>
         ))}
       </ul>
 
@@ -61,8 +62,8 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
         <Button variant="outline" size="sm" className="h-auto w-full justify-start py-1.5 whitespace-normal"
           onClick={() => onPreview({ title: 'Before the move', base: m.fen_before, ucis: [], idx: -1,
             compare: { played: m.uci, best: m.best_pv[0] } })}>
-          Show the position before — <span className="text-judge-blunder">{m.san}</span> vs best{' '}
-          <span className="text-judge-best">{m.best}</span>
+          Show the position before — <span className="text-judge-blunder"><Fig san={m.san} /></span> vs best{' '}
+          <span className="text-judge-best"><Fig san={m.best} /></span>
         </Button>
       )}
 
@@ -73,7 +74,7 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
       <Line title={isError ? `What happens after ${m.san}` : `Likely continuation after ${m.san}`}
         base={m.fen_after} ucis={m.refutation_pv} preview={preview} onPreview={onPreview} />
       {m.alternatives.length > 0 && (
-        <p className="text-xs text-muted-foreground">Also good here: {m.alternatives.join(', ')}</p>
+        <p className="text-xs text-muted-foreground">Also good here: <FigList sans={m.alternatives} /></p>
       )}
       {onTryInstead && (
         <Button variant="secondary" size="sm" onClick={onTryInstead}>

@@ -6,6 +6,7 @@ import { LineChips, type Preview } from '@/components/LineChips'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { MoveMark } from '@/components/MoveMark'
+import { Fig, FigList, FigText } from '@/components/San'
 
 const WORD: Record<string, string> = { win: 'a win', draw: 'a draw', loss: 'a loss' }
 
@@ -35,7 +36,7 @@ interface Props {
 export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actions }: Props) {
   const id = `${grade.fen_before}|${grade.uci}`
   const afterFen = playLine(grade.fen_before, [grade.uci])[0]?.fen
-  const name = <>{who ? `${who} ` : ''}<b className="font-mono">{grade.san}</b></>
+  const name = <>{who ? `${who} ` : ''}<b className="font-mono"><Fig san={grade.san} /></b></>
 
   // a kept result speaks through the badge on the board; only extra reasons get words
   if (grade.kept) {
@@ -46,7 +47,7 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
         <div className="space-y-3 text-sm">
           <div className="flex items-center gap-2">
             <MoveMark grade={grade} className="size-4" />
-            <span>Still wins. <b className="font-mono text-judge-best">{grade.fastest_sans.join(', ')}</b> {grade.fastest_sans.length > 1 ? 'are' : 'is'} faster.</span>
+            <span>Still wins. <b className="font-mono text-judge-best"><FigList sans={grade.fastest_sans} /></b> {grade.fastest_sans.length > 1 ? 'are' : 'is'} faster.</span>
           </div>
           {grade.mate_in && grade.best_mate_in && (
             <p className="text-muted-foreground">Mate in {grade.best_mate_in} instead of {grade.mate_in}.</p>
@@ -55,7 +56,7 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
             <Button variant="outline" size="sm" className="w-full justify-start"
               onClick={() => onPreview({ title: 'Before the move', base: grade.fen_before, ucis: [], idx: -1,
                 compare: { played: grade.uci, best } })}>
-              Show: <span className="font-mono">{grade.san}</span> vs <span className="font-mono text-judge-best">{grade.best_san}</span>
+              Show: <span className="font-mono"><Fig san={grade.san} /></span> vs <span className="font-mono text-judge-best"><Fig san={grade.best_san} /></span>
             </Button>
           )}
           <LineChips title={`With ${grade.best_san}`} base={grade.fen_before}
@@ -67,7 +68,7 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
     if (!grade.answer_reasons.length && !actions) return null
     return (
       <div className="space-y-2 text-sm">
-        {grade.answer_reasons.map((r, i) => <p key={i} className="text-muted-foreground">{r}</p>)}
+        {grade.answer_reasons.map((r, i) => <p key={i} className="text-muted-foreground"><FigText text={r} /></p>)}
         {actions}
       </div>
     )
@@ -86,7 +87,7 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
         {grade.punish_reasons.length > 0 && (
           <ul className="space-y-1.5 leading-relaxed">
             {grade.punish_reasons.map((r, i) => (
-              <li key={i} className="flex gap-2"><span className="text-judge-blunder">•</span><span>{r}</span></li>
+              <li key={i} className="flex gap-2"><span className="text-judge-blunder">•</span><span><FigText text={r} /></span></li>
             ))}
           </ul>
         )}
@@ -102,14 +103,14 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
       <Spoiler id={id} label="Show the answer">
         <p>
           {grade.keepers.length === 1 ? 'The only move that kept it: ' : 'Moves that kept it: '}
-          <span className="font-mono font-semibold text-judge-best">{grade.keepers.join(', ')}</span>
+          <span className="font-mono font-semibold text-judge-best"><FigList sans={grade.keepers} /></span>
         </p>
-        {grade.answer_reasons.map((r, i) => <p key={i} className="leading-relaxed text-muted-foreground">{r}</p>)}
+        {grade.answer_reasons.map((r, i) => <p key={i} className="leading-relaxed text-muted-foreground"><FigText text={r} /></p>)}
         {grade.keeper && (
           <Button variant="outline" size="sm" className="h-auto w-full justify-start py-1.5 whitespace-normal"
             onClick={() => onPreview({ title: 'Before the move', base: grade.fen_before, ucis: [], idx: -1,
               compare: { played: grade.uci, best: grade.keeper! } })}>
-            Show on the board: <span className="text-judge-blunder">{grade.san}</span> vs{' '}
+            Show on the board: <span className="text-judge-blunder"><Fig san={grade.san} /></span> vs{' '}
             <span className="text-judge-best">{grade.keepers[0]}</span>
           </Button>
         )}

@@ -4,6 +4,7 @@ import { moveColor, moveSymbol } from '@/judgement'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { Fig } from '@/components/San'
 
 interface Props {
   moves: GameMove[]
@@ -50,7 +51,7 @@ export function MoveList({ moves, review, ply, onSelect }: Props) {
           style={r ? { color: moveColor(r) } : undefined}
           className={cn('w-full px-2 py-1 text-left font-mono text-sm hover:bg-accent',
             current && 'bg-primary/20 font-semibold')}>
-          {m.san}<span className="ml-0.5 font-bold">{r ? moveSymbol(r) : ''}</span>
+          <Fig san={m.san} /><span className="ml-0.5 font-bold">{r ? moveSymbol(r) : ''}</span>
         </button>
       </TableCell>,
       <TableCell key="e" className={cn('px-2 py-1 text-right font-mono text-xs text-muted-foreground', current && 'bg-primary/20')}>

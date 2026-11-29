@@ -1,6 +1,7 @@
 import type { OpeningNode } from '@/api'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { Fig } from '@/components/San'
 
 /** Where the move list comes from. One source at a time, picked by you. */
 export type MoveSource = 'engine' | 'masters' | 'mine'
@@ -67,7 +68,7 @@ export function RepertoireTable({ node, source, onPlay }: { node: OpeningNode; s
           const [a, b] = cells(m)
           return (
             <TableRow key={m.uci} onClick={() => onPlay(m.uci)} className="cursor-pointer" title={`Play ${m.san}`}>
-              <TableCell className="px-2 py-1.5 font-mono text-sm font-semibold">{m.san}</TableCell>
+              <TableCell className="px-2 py-1.5 font-mono text-sm font-semibold"><Fig san={m.san} /></TableCell>
               <TableCell className="px-2 py-1.5 text-xs">{a}</TableCell>
               <TableCell className="px-2 py-1.5 text-right text-xs">{b}</TableCell>
             </TableRow>

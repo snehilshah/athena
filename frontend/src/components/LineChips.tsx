@@ -1,5 +1,6 @@
 import { playLine } from '@/chess'
 import { cn } from '@/lib/utils'
+import { Fig, FigText } from '@/components/San'
 
 export interface Preview {
   title: string
@@ -18,13 +19,13 @@ export function LineChips({ title, base, ucis, preview, onPreview }: {
   const active = preview?.base === base && preview.title === title
   return (
     <div className="space-y-1.5">
-      <div className="text-xs font-medium text-muted-foreground">{title}</div>
+      <div className="text-xs font-medium text-muted-foreground"><FigText text={title} /></div>
       <div className="flex flex-wrap gap-1">
         {steps.map((s, i) => (
           <button key={i} onClick={() => onPreview({ title, base, ucis, idx: i })}
             className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs transition-colors hover:bg-accent',
               active && preview!.idx === i && 'border-primary bg-primary/20')}>
-            {s.label && <span className="mr-0.5 text-muted-foreground">{s.label}</span>}{s.san}
+            {s.label && <span className="mr-0.5 text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
           </button>
         ))}
       </div>
