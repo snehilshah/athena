@@ -9,7 +9,7 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciK
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { judgeBadge } from '@/components/MoveBadge'
-import { RepertoireTable, ScoreText } from '@/components/RepertoireTable'
+import { type MoveSource, RepertoireTable, ScoreText, SOURCES } from '@/components/RepertoireTable'
 import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -209,16 +209,20 @@ export function OpeningsPage() {
   const movable = useMemo(() => (canMove ? { color: inPractice ? color : turn, dests, onMove } : undefined),
     [canMove, inPractice, color, turn, dests, onMove])
 
-  // arrows: green = engine's best, grey = your usual move
+  // which list of moves you want to see; nothing about your own games unless you pick it
+  const [source, setSourceState] = useState<MoveSource>(() => (localStorage.getItem('opening-source') as MoveSource | null) ?? 'engine')
+  const setSource = (v: MoveSource) => { setSourceState(v); localStorage.setItem('opening-source', v) }
+
+  // arrows: green = engine's best; grey = your usual move (only when looking at your games)
   const shapes: DrawShape[] = useMemo(() => {
     if (inPractice || !node || node.fen !== fen) return []
     const usual = node.moves.find((m) => m.tags.includes('you usually play'))
     const best = node.moves.find((m) => m.engine?.rank === 1)
     const out: DrawShape[] = []
     if (best) { const [o, d] = uciKeys(best.uci); out.push({ orig: o, dest: d, brush: 'green' }) }
-    if (usual && usual.uci !== best?.uci) { const [o, d] = uciKeys(usual.uci); out.push({ orig: o, dest: d, brush: 'paleGrey', modifiers: { lineWidth: 8 } }) }
+    if (source === 'mine' && usual && usual.uci !== best?.uci) { const [o, d] = uciKeys(usual.uci); out.push({ orig: o, dest: d, brush: 'paleGrey', modifiers: { lineWidth: 8 } }) }
     return out
-  }, [inPractice, node, fen])
+  }, [inPractice, node, fen, source])
 
   // eval bar: the position's eval while browsing; in practice, the eval after your last graded move
   const lastGraded = practice?.graded.filter((g) => g.ply <= cursor).at(-1)
@@ -298,9 +302,12 @@ export function OpeningsPage() {
             <TabsContent value="moves" className="flex min-h-0 flex-1 flex-col">
               <PanelBody>
                 {guide && <Guide onClose={hideGuide} />}
-                <BestMove why={why} yours={!!node?.your_turn} onPlay={play} />
-                {node ? <RepertoireTable node={node} onPlay={play} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
-                {node && (
+                <BestMove why={why} yours={!!node?.your_turn} showUsual={source === 'mine'} onPlay={play} />
+                <ToggleGroup value={[source]} onValueChange={(v) => v[0] && setSource(v[0] as MoveSource)} variant="outline" size="sm" className="w-full">
+                  {SOURCES.map((x) => <ToggleGroupItem key={x.id} value={x.id} className="flex-1">{x.label}</ToggleGroupItem>)}
+                </ToggleGroup>
+                {node ? <RepertoireTable node={node} source={source} onPlay={play} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
+                {node && source === 'mine' && (
                   <p className="text-xs text-muted-foreground">
                     {node.reached ? <>You reached this in {node.reached.games} games · score <ScoreText score={node.reached.score} /></>
                       : 'You haven\'t reached this in your games.'}
@@ -368,7 +375,7 @@ export function OpeningsPage() {
 }
 
 /** The move to learn here, and why, in a few words. Your usual move gets one line if it's worse. */
-function BestMove({ why, yours, onPlay }: { why: OpeningWhy | null; yours: boolean; onPlay: (uci: string) => void }) {
+function BestMove({ why, yours, showUsual, onPlay }: { why: OpeningWhy | null; yours: boolean; showUsual: boolean; onPlay: (uci: string) => void }) {
   if (!why) {
     return <div className="flex h-16 items-center gap-2 rounded-md bg-muted/40 px-3 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Best move…</div>
   }
@@ -383,13 +390,13 @@ function BestMove({ why, yours, onPlay }: { why: OpeningWhy | null; yours: boole
       {why.best.why.length > 0 && (
         <ul className="space-y-0.5 pl-6 text-muted-foreground">{why.best.why.map((r, i) => <li key={i}>{r}</li>)}</ul>
       )}
-      {why.usual && why.usual.loss >= 3 && (
+      {showUsual && why.usual && why.usual.loss >= 3 && (
         <div className="flex items-start gap-2 border-t pt-2">
           <CircleX className="mt-0.5 size-4 shrink-0 text-judge-mistake" />
           <span>You usually play <b className="font-mono">{why.usual.san}</b>{why.usual.why[0] ? <>. {why.usual.why[0]}</> : '. It\'s weaker.'}</span>
         </div>
       )}
-      {why.usual && why.usual.loss < 3 && (
+      {showUsual && why.usual && why.usual.loss < 3 && (
         <div className="flex items-center gap-2 border-t pt-2">
           <CheckCircle2 className="size-4 text-judge-best" /> <span>Your usual <b className="font-mono">{why.usual.san}</b> is fine too.</span>
         </div>
@@ -405,7 +412,7 @@ function Guide({ onClose }: { onClose: () => void }) {
       <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-1.5" title="Hide" onClick={onClose}><X /></Button>
       <ol className="list-decimal space-y-1 pl-4">
         <li>Pick an opening on the left, or search for a new one.</li>
-        <li>Click moves to follow your games.</li>
+        <li>Click a move to play it.</li>
         <li>Press <b>Practise from here</b> to play it.</li>
       </ol>
     </div>

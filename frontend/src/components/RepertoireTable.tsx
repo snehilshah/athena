@@ -2,8 +2,16 @@ import type { OpeningNode } from '@/api'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? null : `${Math.round(v)}%`)
+/** Where the move list comes from. One source at a time, picked by you. */
+export type MoveSource = 'engine' | 'masters' | 'mine'
+export const SOURCES: { id: MoveSource; label: string }[] = [
+  { id: 'engine', label: 'Engine' },
+  { id: 'masters', label: 'Masters' },
+  { id: 'mine', label: 'Your games' },
+]
+
 const dash = <span className="text-muted-foreground">—</span>
+type Row = OpeningNode['moves'][number]
 
 /** Your score in plain colours: red needs work, green is going well. */
 export function ScoreText({ score }: { score: number }) {
@@ -11,7 +19,7 @@ export function ScoreText({ score }: { score: number }) {
 }
 
 /** How good the engine thinks a move is, in words (compared with its best move here). */
-function quality(node: OpeningNode, m: OpeningNode['moves'][number]): { word: string; cls: string } | null {
+function quality(node: OpeningNode, m: Row): { word: string; cls: string } | null {
   if (!m.engine) return null
   const best = node.moves.find((x) => x.engine?.rank === 1)?.engine?.win ?? m.engine.win
   const drop = best - m.engine.win
@@ -21,49 +29,52 @@ function quality(node: OpeningNode, m: OpeningNode['moves'][number]): { word: st
   return { word: 'weak', cls: 'text-judge-mistake' }
 }
 
-/** Moves here: your games, masters (or players at your level on their turn), and the engine's word for it. */
-export function RepertoireTable({ node, onPlay }: { node: OpeningNode; onPlay: (uci: string) => void }) {
-  const yours = node.your_turn
+/** The moves in this position from one source: the engine's top moves, master games, or your own games. */
+export function RepertoireTable({ node, source, onPlay }: { node: OpeningNode; source: MoveSource; onPlay: (uci: string) => void }) {
+  const head = (cls: string, text: string, title?: string) => <TableHead className={cn('h-8 px-2 text-xs', cls)} title={title}>{text}</TableHead>
+  let rows: Row[]
+  let cols: [string, string, string]
+  let cells: (m: Row) => [React.ReactNode, React.ReactNode]
+  if (source === 'engine') {
+    rows = node.moves.filter((m) => m.engine?.rank).sort((a, b) => a.engine!.rank! - b.engine!.rank!)
+    cols = ['Move', 'Eval', '']
+    cells = (m) => {
+      const q = quality(node, m)
+      return [<span className="font-mono">{m.engine!.eval}</span>, q ? <span className={q.cls}>{q.word}</span> : dash]
+    }
+  } else if (source === 'masters') {
+    const theirs = !node.your_turn && node.band_available
+    rows = node.moves.filter((m) => (m.masters?.share ?? 0) > 0 || (theirs && (m.band?.share ?? 0) > 0))
+      .sort((a, b) => (b.masters?.share ?? 0) - (a.masters?.share ?? 0) || (b.band?.share ?? 0) - (a.band?.share ?? 0)).slice(0, 8)
+    cols = ['Move', 'Masters', theirs ? 'Your level' : '']
+    cells = (m) => [m.masters ? `${Math.round(m.masters.share)}%` : dash, theirs ? (m.band ? `${Math.round(m.band.share)}%` : dash) : null]
+  } else {
+    rows = node.moves.filter((m) => m.you).sort((a, b) => b.you!.games - a.you!.games).slice(0, 8)
+    cols = ['Move', 'Games', 'Your score']
+    cells = (m) => [m.you!.games, <ScoreText score={m.you!.score} />]
+  }
+  const empty = source === 'engine' ? 'Engine is thinking…' : source === 'masters' ? 'No master games here.' : 'Not in your games.'
+
   return (
     <Table className="table-fixed">
-      <colgroup>
-        <col className="w-[22%]" />
-        <col className="w-[30%]" />
-        <col className="w-[24%]" />
-        <col />
-      </colgroup>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="h-8 px-2 text-xs">Move</TableHead>
-          <TableHead className="h-8 px-2 text-xs" title="Games with this move · your score">Your games</TableHead>
-          <TableHead className="h-8 px-2 text-xs" title={yours ? 'How often masters play it' : 'How often players at your level play it'}>
-            {yours ? 'Masters' : 'Your level'}
-          </TableHead>
-          <TableHead className="h-8 px-2 text-right text-xs">Engine</TableHead>
+          {head('w-[30%]', cols[0])}{head('', cols[1])}{head('text-right', cols[2])}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {node.moves.filter((m) => (m.you?.games ?? 0) >= 3 || m.engine || (m.masters?.share ?? 0) >= 5 || (m.band?.share ?? 0) >= 5)
-          .slice(0, 8).map((m) => {
-          const q = quality(node, m)
-          const usual = m.tags.includes('you usually play')
-          const other = yours ? m.masters : m.band ?? m.masters
+        {rows.map((m) => {
+          const [a, b] = cells(m)
           return (
-            <TableRow key={m.uci} onClick={() => onPlay(m.uci)} className={cn('cursor-pointer', usual && 'bg-muted/50')}
-              title={`Follow ${m.san}`}>
+            <TableRow key={m.uci} onClick={() => onPlay(m.uci)} className="cursor-pointer" title={`Play ${m.san}`}>
               <TableCell className="px-2 py-1.5 font-mono text-sm font-semibold">{m.san}</TableCell>
-              <TableCell className="px-2 py-1.5 text-xs">
-                {m.you ? <><b>{m.you.games}</b> <span className="text-muted-foreground">·</span> <ScoreText score={m.you.score} /></> : dash}
-              </TableCell>
-              <TableCell className="px-2 py-1.5 text-xs">{pct(other?.share) ?? dash}</TableCell>
-              <TableCell className="px-2 py-1.5 text-right text-xs" title={m.engine ? `Eval ${m.engine.eval} (White's point of view)` : undefined}>
-                {q ? <span className={q.cls}>{q.word}</span> : dash}
-              </TableCell>
+              <TableCell className="px-2 py-1.5 text-xs">{a}</TableCell>
+              <TableCell className="px-2 py-1.5 text-right text-xs">{b}</TableCell>
             </TableRow>
           )
         })}
-        {node.moves.length === 0 && (
-          <TableRow><TableCell colSpan={4} className="py-4 text-center text-xs text-muted-foreground">No data for this position yet.</TableCell></TableRow>
+        {rows.length === 0 && (
+          <TableRow><TableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">{empty}</TableCell></TableRow>
         )}
       </TableBody>
     </Table>
