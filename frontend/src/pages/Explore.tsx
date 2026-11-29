@@ -21,6 +21,8 @@ import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { reviewBadge } from '@/components/MoveBadge'
+import { useBoardStyle } from '@/lib/boardStyle'
 
 /**
  * Explore: a free board. Play any move (or click an engine line) and get a live eval plus
@@ -40,6 +42,7 @@ export function ExplorePage() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [thinking, setThinking] = useState(false)
   const [explanation, setExplanation] = useState<MoveExplanation | null>(null)
+  const { verdicts } = useBoardStyle()
   const [explaining, setExplaining] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [promo, setPromo] = useState<{ from: Key; to: Key } | null>(null)
@@ -192,7 +195,8 @@ export function ExplorePage() {
   const tbText = tb ? `${turn} to move ${tb.result === 'win' ? 'wins' : tb.result === 'loss' ? 'loses' : 'draws'} · keeps it: ${
     tb.moves.filter((m) => m.result === tb.result).map((m) => m.san).join(', ')}` : null
   const top = lines[0]
-  const whiteWin = top ? (turn === 'white' ? top.win : 100 - top.win) : 50
+  // null = still thinking: the bar keeps its last value instead of dropping to even
+  const whiteWin = top ? (turn === 'white' ? top.win : 100 - top.win) : engineOn ? null : 50
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -225,7 +229,9 @@ export function ExplorePage() {
       <BoardStage
         bar={<EvalBar whiteWin={whiteWin} label={top?.eval.replace(/^\+/, '') ?? ''} orientation={orientation} />}
         board={<Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
-          check={inCheck(view.fen)} movable={view.playable ? movable : undefined} />}
+          check={inCheck(view.fen)} movable={view.playable ? movable : undefined}
+          badge={!preview && cursor > 0 && engineOn && verdicts
+            ? { square: moves[cursor - 1].slice(2, 4) as Key, kind: explanation ? reviewBadge(explanation) : 'loading' } : null} />}
         nav={<>
           <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setCursor(0) }} title="Start (Home)"><ChevronFirst /></Button>
           <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>

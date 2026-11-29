@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Key } from '@lichess-org/chessground/types'
 import type { DrawShape } from '@lichess-org/chessground/draw'
@@ -8,7 +8,7 @@ import { api, type MoveExplanation, type MyOpening, type OpeningNode, type Openi
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
-import { judgeBadge } from '@/components/MoveBadge'
+import { judgeBadge, reviewBadge } from '@/components/MoveBadge'
 import { type MoveSource, RepertoireTable, ScoreText, SOURCES } from '@/components/RepertoireTable'
 import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import { JUDGEMENT } from '@/judgement'
 import { useScreen } from '@/lib/ai'
 import { cn, replaceQuery } from '@/lib/utils'
 import { BoardStage } from '@/components/BoardStage'
+import { useBoardStyle } from '@/lib/boardStyle'
 import { FAMOUS } from '@/lib/famous'
 
 interface Graded { ply: number; san: string; label: string; exp: MoveExplanation }
@@ -74,6 +75,7 @@ export function OpeningsPage() {
   const atEnd = cursor === path.length
   const shown = useMemo(() => path.slice(0, cursor), [path, cursor])
   const steps = useMemo(() => playLine(START_FEN, path), [path])
+  const { verdicts } = useBoardStyle()
   const fen = cursor ? steps[cursor - 1]?.fen ?? START_FEN : START_FEN
   const turn = sideToMove(fen)
   // the opening from the list you're in (deepest entry that the current line starts with)
@@ -130,6 +132,21 @@ export function OpeningsPage() {
   // ---- practice: grade your moves, a human-like opponent (Maia) answers
   const yourTurn = turn === color
   const inPractice = !!practice && !practice.done
+
+  // browsing: check the move you're looking at, for its best/good/mistake mark on the board (cached per move)
+  const expKey = cursor ? `${cursor > 1 ? steps[cursor - 2].fen : START_FEN}|${path[cursor - 1]}` : ''
+  const [moveExp, setMoveExp] = useState<{ key: string; exp: MoveExplanation } | null>(null)
+  const expCache = useRef(new Map<string, MoveExplanation>())
+  useEffect(() => {
+    if (inPractice || !expKey || !verdicts) return
+    const hit = expCache.current.get(expKey)
+    if (hit) { setMoveExp({ key: expKey, exp: hit }); return }
+    const [before, uci] = expKey.split('|')
+    const ctl = new AbortController()
+    const t = setTimeout(() => api.explain(before, uci, ctl.signal)
+      .then((exp) => { expCache.current.set(expKey, exp); setMoveExp({ key: expKey, exp }) }).catch(() => {}), 250)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [inPractice, expKey, verdicts])
 
   const onMove = useCallback(async (from: Key, to: Key) => {
     const uci = `${from}${to}${isPromotion(fen, from, to) ? 'q' : ''}`
@@ -228,7 +245,7 @@ export function OpeningsPage() {
   const lastGraded = practice?.graded.filter((g) => g.ply <= cursor).at(-1)
   const nodeFresh = node && node.fen === fen && !inPractice
   const barWin = nodeFresh && node.white_win !== null ? node.white_win
-    : lastGraded ? (lastGraded.exp.color === 'white' ? lastGraded.exp.win_after : 100 - lastGraded.exp.win_after) : 50
+    : lastGraded ? (lastGraded.exp.color === 'white' ? lastGraded.exp.win_after : 100 - lastGraded.exp.win_after) : null
   // explain's eval is from the mover's side; the bar shows White's
   const flip = (e: string) => (e.startsWith('#-') ? `#${e.slice(2)}` : e.startsWith('#') ? `#-${e.slice(1)}` : e.startsWith('-') ? e.slice(1) : `-${e.replace(/^\+/, '')}`)
   const barLabel = (nodeFresh ? node.eval ?? ''
@@ -245,8 +262,13 @@ export function OpeningsPage() {
         board={
           <Board fen={fen} orientation={orientation} lastMove={cursor ? uciKeys(path[cursor - 1]) : undefined}
             badge={(() => {
+              if (!cursor) return null
+              const square = path[cursor - 1].slice(2, 4) as Key
               const g = practice?.graded.find((x) => x.ply === cursor)
-              return g ? { square: path[cursor - 1].slice(2, 4) as Key, kind: judgeBadge(g.exp.judgement) } : null
+              if (g) return { square, kind: judgeBadge(g.exp.judgement) }
+              if (inPractice) return grading && cursor === path.length ? { square, kind: 'loading' as const } : null
+              if (!verdicts) return null
+              return { square, kind: moveExp?.key === expKey ? reviewBadge(moveExp.exp) : 'loading' as const }
             })()}
             shapes={shapes} check={inCheck(fen)} movable={movable} />
         }
@@ -303,7 +325,8 @@ export function OpeningsPage() {
             <TabsContent value="moves" className="flex min-h-0 flex-1 flex-col">
               <PanelBody>
                 {guide && <Guide onClose={hideGuide} />}
-                <BestMove why={why} yours={!!node?.your_turn} showUsual={source === 'mine'} onPlay={play} />
+                <BestMove why={why} yours={!!node?.your_turn} white={turn === 'white'} showUsual={source === 'mine'} onPlay={play}
+                  onShow={(ucis) => { setPath([...path.slice(0, cursor), ...ucis]); setView(cursor + 2) }} />
                 <ToggleGroup value={[source]} onValueChange={(v) => v[0] && setSource(v[0] as MoveSource)} variant="outline" size="sm" className="w-full">
                   {SOURCES.map((x) => <ToggleGroupItem key={x.id} value={x.id} className="flex-1">{x.label}</ToggleGroupItem>)}
                 </ToggleGroup>
@@ -376,7 +399,9 @@ export function OpeningsPage() {
 }
 
 /** The move to learn here, and why, in a few words. Your usual move gets one line if it's worse. */
-function BestMove({ why, yours, showUsual, onPlay }: { why: OpeningWhy | null; yours: boolean; showUsual: boolean; onPlay: (uci: string) => void }) {
+function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
+  why: OpeningWhy | null; yours: boolean; white: boolean; showUsual: boolean; onPlay: (uci: string) => void; onShow: (ucis: string[]) => void
+}) {
   if (!why) {
     return <div className="flex h-16 items-center gap-2 rounded-md bg-muted/40 px-3 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Best move…</div>
   }
@@ -390,6 +415,28 @@ function BestMove({ why, yours, showUsual, onPlay }: { why: OpeningWhy | null; y
       </div>
       {why.best.why.length > 0 && (
         <ul className="space-y-0.5 pl-6 text-muted-foreground">{why.best.why.map((r, i) => <li key={i}>{r}</li>)}</ul>
+      )}
+      {why.best.what_if.length > 0 && (
+        <div className="space-y-2 border-t pt-2">
+          <div className="text-xs font-medium text-muted-foreground">What if they…</div>
+          {why.best.what_if.map((w) => {
+            const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+            return (
+              <button key={w.reply_uci} title="Show it on the board"
+                onClick={() => onShow([why.best!.uci, w.reply_uci, ...w.line])}
+                className="block w-full space-y-0.5 rounded-md px-2 py-1 text-left hover:bg-accent">
+                <div>
+                  <b className="font-mono">{white ? '…' : ''}{w.reply}</b>
+                  {w.does && <span className="text-muted-foreground"> {lower(w.does).replace(/\.$/, '')}</span>}
+                </div>
+                <div className="flex gap-1.5">
+                  <span className={w.ok ? 'text-judge-best' : 'text-judge-mistake'}>→</span>
+                  <span><b className="font-mono">{w.answer}</b>{w.why.length > 0 && <span className="text-muted-foreground"> {w.why.map((t) => lower(t).replace(/\.$/, '')).join(' and ')}</span>}</span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
       )}
       {showUsual && why.usual && why.usual.loss >= 3 && (
         <div className="flex items-start gap-2 border-t pt-2">

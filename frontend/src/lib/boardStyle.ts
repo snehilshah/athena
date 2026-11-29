@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** Board look: square colours, a soft brushed texture, and the piece set. Remembered in localStorage. */
 export type BoardColors = 'wood' | 'aqua' | 'olive' | 'slate'
-export interface BoardStyle { colors: BoardColors; texture: boolean; pieces: string }
+export interface BoardStyle { colors: BoardColors; texture: boolean; pieces: string; verdicts: boolean }
 
 export const BOARD_COLORS: { id: BoardColors; name: string; light: string; dark: string }[] = [
   { id: 'wood', name: 'Wood', light: '#ebdbb2', dark: '#b5936a' },
@@ -37,7 +37,7 @@ function pieceCss(set: string): string {
 
 const KEY = 'board-style'
 const listeners = new Set<() => void>()
-let style: BoardStyle = { colors: 'wood', texture: true, pieces: 'classic', ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+let style: BoardStyle = { colors: 'wood', texture: true, pieces: 'classic', verdicts: true, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
 if (!PIECE_SETS.includes(style.pieces)) style.pieces = 'classic'
 
 const sheet = document.createElement('style')

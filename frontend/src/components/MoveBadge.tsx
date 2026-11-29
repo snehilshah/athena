@@ -1,5 +1,5 @@
 import type { Key } from '@lichess-org/chessground/types'
-import { Check, Eye, Minus, Star, X, Zap } from 'lucide-react'
+import { Check, Eye, Loader2, Minus, Star, X, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { EgGrade, Judgement, MoveReview } from '@/api'
 import { markOf } from '@/components/MoveMark'
@@ -7,7 +7,7 @@ import { markOf } from '@/components/MoveMark'
 /** The verdict on a move, shown as a small coloured badge on the moved piece (like chess.com). */
 export type BadgeKind =
   | 'only' | 'fastest' | 'holds' | 'best' | 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder'
-  | 'slip' | 'loses' | 'lost' | 'right' | 'wrong' | 'alt' | 'shown'
+  | 'slip' | 'loses' | 'lost' | 'right' | 'wrong' | 'alt' | 'shown' | 'loading'
 
 export interface BoardBadge { square: Key; kind: BadgeKind }
 
@@ -31,6 +31,7 @@ export const BADGE: Record<BadgeKind, { bg: string; icon: ReactNode; title: stri
   wrong: { bg: '#cc241d', icon: <X className="size-3.5" />, title: 'Not the move' },
   alt: { bg: '#d79921', icon: G('!?'), title: 'Good, but there is better' },
   shown: { bg: '#458588', icon: <Eye className="size-3.5" />, title: 'Solution' },
+  loading: { bg: '#665c54', icon: <Loader2 className="size-3.5 animate-spin" />, title: 'Checking the move…' },
 }
 
 /** The badge for an endgame move (tablebase verdict). */
@@ -43,7 +44,7 @@ export function judgeBadge(j: Judgement, foundOnly = false): BadgeKind {
   return foundOnly ? 'only' : j
 }
 
-export function reviewBadge(m: MoveReview): BadgeKind {
+export function reviewBadge(m: Pick<MoveReview, 'judgement' | 'found_only_move'>): BadgeKind {
   return judgeBadge(m.judgement, m.found_only_move)
 }
 

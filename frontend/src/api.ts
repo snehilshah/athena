@@ -121,8 +121,14 @@ export interface OpeningMove {
   tags: string[]
 }
 
+/** "But can't they just…?": an opponent reply to the best move, and how you meet it. */
+export interface WhatIf {
+  reply: string; reply_uci: string; does: string | null
+  answer: string; answer_uci: string; why: string[]; line: string[]; ok: boolean; eval: string
+}
+
 export interface OpeningWhy {
-  best: { san: string; uci: string; why: string[] } | null
+  best: { san: string; uci: string; why: string[]; what_if: WhatIf[] } | null
   usual: { san: string; uci: string; loss: number; why: string[] } | null
 }
 export interface MyOpening { color: Side; name: string; games: number; score: number; moves: string[] }

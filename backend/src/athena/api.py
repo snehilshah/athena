@@ -376,6 +376,62 @@ def _short(reasons: list[str]) -> list[str]:
             and "possible moves" not in r]
 
 
+def _what_if(after: chess.Board, me: chess.Color, limit: int = 3) -> list[dict]:
+    """The opponent's natural answers to our move (takes, checks, attacks on our pieces) and how we meet each one.
+    This is the "but can't they just…?" question a beginner asks about the best move."""
+    from . import features as F
+    from .explain import what_move_does
+    cands: list[tuple[int, chess.Move]] = []
+    last = after.peek().to_square if after.move_stack else None
+    for m in after.legal_moves:
+        mover = F.piece_value(after.piece_at(m.from_square))
+        safe = not after.is_attacked_by(me, m.to_square)
+        if after.is_capture(m):
+            victim = F.piece_value(after.piece_at(m.to_square) or chess.Piece(chess.PAWN, me))
+            if m.to_square == last:
+                score = 100 + victim                    # taking back: the first thing anyone looks at
+            elif victim >= mover or safe:
+                score = 50 + victim                     # a capture that doesn't just lose the piece
+            else:
+                continue
+        elif after.gives_check(m) and safe:
+            score = 30
+        else:
+            b2 = after.copy(stack=False)
+            b2.push(m)
+            if not safe and mover > 1:
+                continue
+            hit = [F.piece_value(b2.piece_at(sq)) for sq in b2.attacks(m.to_square)
+                   if b2.color_at(sq) == me and b2.piece_type_at(sq) != chess.KING
+                   and (F.piece_value(b2.piece_at(sq)) > mover or not b2.is_attacked_by(me, sq))]
+            score = 10 + max(hit) if hit else 0
+        if score:
+            cands.append((score, m))
+    cands.sort(key=lambda t: -t[0])
+    out = []
+    for _, m in cands[:limit]:
+        b2 = after.copy(stack=False)
+        said = what_move_does(after, m, after.turn)
+        does = [x for x in said if x.startswith(("Threatens", "Attacks", "Fork"))] or said[:1]
+        san = after.san(m)
+        b2.push(m)
+        if b2.is_game_over():
+            continue
+        lines = engine_service.analyse(b2, nodes=400_000, multipv=1)
+        if not lines:
+            continue
+        ans = lines[0]
+        good = ans.cp >= -50  # from our side (we're to move): still fine for us
+        out.append({
+            "reply": san, "reply_uci": m.uci(), "does": does[0] if does else None,
+            "answer": b2.san(ans.move), "answer_uci": ans.move.uci(),
+            "why": what_move_does(b2, ans.move, me)[:2],
+            "line": [x.uci() for x in ans.pv[:6]], "ok": good,
+            "eval": format_cp(ans.cp if b2.turn == chess.WHITE else -ans.cp),
+        })
+    return out
+
+
 @app.post("/api/openings/why")
 def opening_why(body: WhyReq) -> dict:
     """Why the engine's move is best here, in a few plain words; and what's wrong with your usual move."""
@@ -387,7 +443,10 @@ def opening_why(body: WhyReq) -> dict:
     if not lines:
         return {"best": None, "usual": None}
     best = lines[0].move
-    out: dict = {"best": {"san": board.san(best), "uci": best.uci(), "why": what_move_does(board, best, board.turn)[:3]},
+    after_best = board.copy(stack=False)
+    after_best.push(best)
+    out: dict = {"best": {"san": board.san(best), "uci": best.uci(), "why": what_move_does(board, best, board.turn)[:3],
+                          "what_if": _what_if(after_best, board.turn) if not after_best.is_game_over() else []},
                  "usual": None}
     if body.usual and body.usual != best.uci():
         mv = chess.Move.from_uci(body.usual)

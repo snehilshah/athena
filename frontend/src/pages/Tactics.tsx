@@ -257,7 +257,7 @@ export function TacticsPage() {
     return () => { clearTimeout(t); ac.abort() }
   }, [inSandbox, sbFen])
   const sbLines = sbEngine?.fen === sbFen ? sbEngine.lines : []
-  const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : 50
+  const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : null
   const sbOver = sbEngine?.fen === sbFen ? sbEngine.game_over : null
 
   // ---- the board

@@ -264,7 +264,7 @@ export function EndgamesPage() {
     return () => { clearTimeout(t); ac.abort() }
   }, [inSandbox, sbFen])
   const sbLines = sbEngine?.fen === sbFen ? sbEngine.lines : []
-  const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : 50
+  const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : null
   const evalWord = (e: string) => (e === '+TB' ? 'White wins' : e === '-TB' ? 'Black wins' : e)
 
   useScreen(!drill ? null : sandbox ? {
@@ -405,7 +405,7 @@ export function EndgamesPage() {
     return () => ac.abort()
   }, [drill, boardFen])
   const tbBar = (() => {
-    const p = tbPos?.pos
+    const p = tbPos?.fen === boardFen ? tbPos.pos : null
     if (!p) return null
     const mated = p.game_over === 'checkmate'
     const res = mated ? 'loss' : p.result

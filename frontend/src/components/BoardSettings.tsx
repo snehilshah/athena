@@ -47,6 +47,11 @@ export function BoardSettings({ open, onOpenChange }: { open: boolean; onOpenCha
         </div>
 
         <label className="flex items-center justify-between text-sm">
+          Best / good / mistake marks on moves
+          <Switch checked={style.verdicts} onCheckedChange={(v) => setBoardStyle({ verdicts: v })} />
+        </label>
+
+        <label className="flex items-center justify-between text-sm">
           Brush texture
           <Switch checked={style.texture} onCheckedChange={(v) => setBoardStyle({ texture: v })} />
         </label>

@@ -21,6 +21,7 @@ import { replaceQuery } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { useBoardStyle } from '@/lib/boardStyle'
 import { PanelBody, PanelSection, SidePanel } from '@/components/SidePanel'
 
 const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'orange', blunder: 'red' }
@@ -30,6 +31,7 @@ export function ReviewPage() {
   const { gameId } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const { verdicts } = useBoardStyle()
 
   const [games, setGames] = useState<GameSummary[]>([])
   const [game, setGame] = useState<GameDetail | null>(null)
@@ -193,7 +195,7 @@ export function ReviewPage() {
             bar={<EvalBar whiteWin={whiteWin} label={evalLabel} orientation={orientation} />}
             board={<Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
               check={inCheck(view.fen)}
-              badge={!preview && current && game ? { square: game.moves[ply - 1].uci.slice(2, 4) as Key, kind: reviewBadge(current) } : null} />}
+              badge={verdicts && !preview && current && game ? { square: game.moves[ply - 1].uci.slice(2, 4) as Key, kind: reviewBadge(current) } : null} />}
             nav={<>
               <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setPly(0) }} title="Start (Home)"><ChevronFirst /></Button>
               <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>
