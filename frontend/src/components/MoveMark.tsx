@@ -9,7 +9,7 @@ export function markOf(g: EgGrade): Mark {
   if (g.kept) {
     if (g.before === 'loss') return 'lost'
     if (g.only_move) return 'only'
-    if (g.before === 'draw' || g.san === g.best_san) return g.before === 'draw' ? 'good' : 'fastest'
+    if (g.before === 'draw' || g.fastest) return g.before === 'draw' ? 'good' : 'fastest'
     return 'good'
   }
   return g.after === 'draw' ? 'slip' : 'loses'

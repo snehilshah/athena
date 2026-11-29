@@ -154,6 +154,7 @@ export interface EgGrade {
   san: string; uci: string; before: string; after: string | null; kept: boolean; only_move: boolean; keepers: string[]
   best_san: string | null; fen_before: string; keeper: string | null; punish_reasons: string[]; answer_reasons: string[]
   line_after: EgLineMove[]; line_keeper: EgLineMove[]
+  fastest: boolean; fastest_sans: string[]; mate_in: number | null; best_mate_in: number | null; line_fastest: EgLineMove[]
 }
 export interface EgReply { uci: string; san: string; fen: string }
 export interface EgPosition {

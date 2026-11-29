@@ -198,3 +198,16 @@ def test_ai_brief_hides_answers_during_exercises():
     assert "don't name the answer" in hidden
     assert "Athena's tools" in brief_markdown({"page": "x"}, facts, tools=True)
     assert "Athena's tools" not in open_md
+
+
+def test_endgame_fastest_ties_and_mate_counts():
+    """Moves that win exactly as fast as the best one are all 'fastest'; a slower win says by how much."""
+    import chess
+    from athena import endgames
+    b = chess.Board("8/3k4/8/R7/4K3/8/8/8 w - - 0 1")
+    g = endgames.grade(b, chess.Move.from_uci("e4d5"))
+    assert g["fastest"] and "Kd5" in g["fastest_sans"]
+    slow = endgames.grade(b, chess.Move.from_uci("e4f4"))
+    assert slow["kept"] and not slow["fastest"]
+    assert slow["best_mate_in"] < slow["mate_in"]
+    assert slow["line_fastest"][0]["san"] in slow["fastest_sans"]

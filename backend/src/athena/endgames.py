@@ -249,6 +249,19 @@ def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: b
     return {"punish": punish, "answer": reasons}
 
 
+def _mate_in(board: chess.Board, first: chess.Move) -> tuple[int | None, list[dict]]:
+    """Play `first`, then perfect play. If it ends in mate, how many moves it took the mover (counting `first`)."""
+    b = board.copy(stack=False)
+    head = {"uci": first.uci(), "san": b.san(first),
+            "label": f"{b.fullmove_number}." if b.turn == chess.WHITE else f"{b.fullmove_number}..."}
+    b.push(first)
+    line = [head, *perfect_line(b, 80)]
+    end = b.copy(stack=False)
+    for x in line[1:]:
+        end.push(chess.Move.from_uci(x["uci"]))
+    return ((len(line) + 1) // 2 if end.is_checkmate() else None), line
+
+
 def grade(board: chess.Board, move: chess.Move) -> dict:
     """Exact verdict on `move` in a tablebase position, from the mover's point of view."""
     results = tb.move_results(board)
@@ -258,6 +271,14 @@ def grade(board: chess.Board, move: chess.Move) -> dict:
     kept = played is not None and tb.simple(played) == tb.simple(best)
     rm = ranked_moves(board)
     fastest = rm[0][0] if rm else None
+    # every move that wins exactly as fast as the best one counts as fastest (ties are common)
+    fastest_all = [m for m, r, d in rm if r == rm[0][1] and d == rm[0][2]] if rm else []
+    is_fastest = move in fastest_all
+    mate_in = best_mate_in = None
+    line_fastest: list[dict] = []
+    if kept and tb.simple(best) == "win" and not is_fastest and fastest is not None:
+        mate_in, _ = _mate_in(board, move)
+        best_mate_in, line_fastest = _mate_in(board, fastest)
     keeper = next((m for m, r, _ in rm if tb.simple(r) == tb.simple(best)), None)
     after = board.copy(stack=False)
     after.push(move)
@@ -279,6 +300,8 @@ def grade(board: chess.Board, move: chess.Move) -> dict:
         "only_move": kept and len(keepers) == 1 and tb.simple(best) != "loss",
         "keepers": [board.san(m) for m in keepers][:8],
         "best_san": board.san(fastest) if fastest else None,
+        "fastest": is_fastest, "fastest_sans": [board.san(m) for m in fastest_all][:6],
+        "mate_in": mate_in, "best_mate_in": best_mate_in, "line_fastest": line_fastest[:24],
     }
 
 

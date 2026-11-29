@@ -39,6 +39,31 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
 
   // a kept result speaks through the badge on the board; only extra reasons get words
   if (grade.kept) {
+    // still wins, but slower: say which move is faster and by how much, and let them see it
+    if (grade.before === 'win' && !grade.fastest && grade.best_san) {
+      const best = grade.line_fastest[0]?.uci
+      return (
+        <div className="space-y-3 text-sm">
+          <div className="flex items-center gap-2">
+            <MoveMark grade={grade} className="size-4" />
+            <span>Still wins. <b className="font-mono text-judge-best">{grade.fastest_sans.join(', ')}</b> {grade.fastest_sans.length > 1 ? 'are' : 'is'} faster.</span>
+          </div>
+          {grade.mate_in && grade.best_mate_in && (
+            <p className="text-muted-foreground">Mate in {grade.best_mate_in} instead of {grade.mate_in}.</p>
+          )}
+          {best && (
+            <Button variant="outline" size="sm" className="w-full justify-start"
+              onClick={() => onPreview({ title: 'Before the move', base: grade.fen_before, ucis: [], idx: -1,
+                compare: { played: grade.uci, best } })}>
+              Show: <span className="font-mono">{grade.san}</span> vs <span className="font-mono text-judge-best">{grade.best_san}</span>
+            </Button>
+          )}
+          <LineChips title={`With ${grade.best_san}`} base={grade.fen_before}
+            ucis={grade.line_fastest.map((x) => x.uci)} preview={preview} onPreview={onPreview} />
+          {actions}
+        </div>
+      )
+    }
     if (!grade.answer_reasons.length && !actions) return null
     return (
       <div className="space-y-2 text-sm">
