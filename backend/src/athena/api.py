@@ -425,7 +425,7 @@ def _what_if(after: chess.Board, me: chess.Color, limit: int = 3) -> list[dict]:
         why = what_move_does(b2, ans.move, me)
         if b2.is_capture(ans.move) and ans.move.to_square == m.to_square:
             # just taking back what they took: say so, not "wins a piece"
-            why = ["Takes back."] + [w for w in why if not w.startswith(("Wins", "Trades"))]
+            why = ["Takes back."] + [w for w in why if not w.startswith(("Wins", "Trades", "Takes back"))]
         why = why[:2]
         out.append({
             "reply": san, "reply_uci": m.uci(), "does": does[0] if does else None,
