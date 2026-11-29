@@ -45,7 +45,18 @@ export function Board({ fen, orientation, lastMove, shapes, check, movable, badg
       movable: { free: false, color: undefined, showDests: true },
       premovable: { enabled: false },
     })
-    return () => cg.current?.destroy()
+    // Chessground caches where the board is on screen and only refreshes it on resize/scroll. If the board
+    // moves without resizing (sidebar toggled, layout settling), clicks land on the wrong square. Refresh the
+    // cached position right before every click or drag (capture phase: before chessground handles it).
+    const wrap = el.current
+    const fresh = () => cg.current?.state.dom.bounds.clear()
+    wrap.addEventListener('mousedown', fresh, true)
+    wrap.addEventListener('touchstart', fresh, { capture: true, passive: true })
+    return () => {
+      wrap.removeEventListener('mousedown', fresh, true)
+      wrap.removeEventListener('touchstart', fresh, true)
+      cg.current?.destroy()
+    }
   }, [])
 
   useEffect(() => {
