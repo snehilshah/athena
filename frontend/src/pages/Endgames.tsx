@@ -192,7 +192,6 @@ export function EndgamesPage() {
     const at = base.cursor
     // instantly; the verdict is filled in below
     setSandbox({ entries: [...base.entries.slice(0, at + 1), { fen: opt.fen, last: uci }], cursor: at + 1 })
-    setTab((t) => (t === 'lesson' ? 'feedback' : t))
     setBusy(true)
     setPreview(null)
     setHint(null)
@@ -500,14 +499,19 @@ export function EndgamesPage() {
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
             <PanelSection className="py-1.5">
               <TabsList className="w-full">
-                <TabsTrigger value="feedback">Feedback</TabsTrigger>
-                <TabsTrigger value="lesson">Lesson</TabsTrigger>
+                <TabsTrigger value="feedback">Lesson &amp; feedback</TabsTrigger>
                 <TabsTrigger value="moves" disabled={!sandbox}>Every move</TabsTrigger>
               </TabsList>
             </PanelSection>
 
             <TabsContent value="feedback" className="flex min-h-0 flex-1 flex-col">
               <PanelBody>
+                {drill && (
+                  <div className="space-y-2 rounded-md bg-muted/40 p-3">
+                    <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
+                    {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
+                  </div>
+                )}
                 {sandbox ? (
                   sbGrade ? (
                     <EndgameVerdict grade={sbGrade} who={`${SIDE_NAME(other(sbTurn))}'s`} opponent={SIDE_NAME(sbTurn)}
@@ -529,30 +533,12 @@ export function EndgamesPage() {
                       <EndgameVerdict grade={grade} opponent={SIDE_NAME(other(drill.you))} preview={preview} onPreview={setPreview} />
                     ) : drill && (
                       <>
-                        <p className="text-sm leading-relaxed">{drill.idea}</p>
                         <p className="text-xs text-muted-foreground">
                           Every move is checked against the tablebase, an exact database of all positions with 5 or fewer
                           pieces. The opponent always plays its best move.
                         </p>
                       </>
                     )}
-                  </>
-                )}
-              </PanelBody>
-            </TabsContent>
-
-            <TabsContent value="lesson" className="flex min-h-0 flex-1 flex-col">
-              <PanelBody>
-                {drill && (
-                  <>
-                    <div className="text-xs text-muted-foreground">{drill.subtitle}</div>
-                    <div className="font-medium">{drill.title}</div>
-                    <div className="text-sm">
-                      You play <b>{drill.you}</b>. Goal: <b className="text-primary">
-                        {drill.goal === 'win' ? 'win (mate, or promote with the win intact)' : `hold the draw for ${drill.hold} moves`}</b>
-                    </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
-                    {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
                   </>
                 )}
               </PanelBody>
