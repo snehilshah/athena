@@ -324,9 +324,10 @@ export function TacticsPage() {
         else return
       }
       e.preventDefault()
+      e.stopPropagation()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true) // capture: before tabs/switches grab the arrows
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [preview, sandbox, history.length, busy])
 
   const stepBack = () => (sandbox ? setSandbox({ ...sandbox, cursor: Math.max(0, sandbox.cursor - 1) }) : setCursor((c) => Math.max(0, c - 1)))

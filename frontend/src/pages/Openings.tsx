@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningWhy, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
+import { EvalBar } from '@/components/EvalBar'
 import { judgeBadge } from '@/components/MoveBadge'
 import { RepertoireTable, ScoreText } from '@/components/RepertoireTable'
 import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
@@ -181,9 +182,10 @@ export function OpeningsPage() {
       else if (e.key === 'End') setView(null)
       else return
       e.preventDefault()
+      e.stopPropagation()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true) // capture: before tabs/switches grab the arrows
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [cursor, path.length])
 
   const startPractice = () => {
@@ -216,6 +218,15 @@ export function OpeningsPage() {
     return out
   }, [inPractice, node, fen])
 
+  // eval bar: the position's eval while browsing; in practice, the eval after your last graded move
+  const lastGraded = practice?.graded.filter((g) => g.ply <= cursor).at(-1)
+  const nodeFresh = node && node.fen === fen && !inPractice
+  const barWin = nodeFresh && node.white_win !== null ? node.white_win
+    : lastGraded ? (lastGraded.exp.color === 'white' ? lastGraded.exp.win_after : 100 - lastGraded.exp.win_after) : 50
+  // explain's eval is from the mover's side; the bar shows White's
+  const flip = (e: string) => (e.startsWith('#-') ? `#${e.slice(2)}` : e.startsWith('#') ? `#-${e.slice(1)}` : e.startsWith('-') ? e.slice(1) : `-${e.replace(/^\+/, '')}`)
+  const barLabel = (nodeFresh ? node.eval ?? ''
+    : lastGraded ? (lastGraded.exp.color === 'white' ? lastGraded.exp.eval_after : flip(lastGraded.exp.eval_after)) : '').replace(/^\+/, '')
   const hideGuide = () => { setGuide(false); localStorage.setItem(GUIDE_KEY, '1') }
   const title = node?.opening?.name ?? (cursor ? 'Unnamed position' : 'Starting position')
 
@@ -225,15 +236,18 @@ export function OpeningsPage() {
 
       {/* board */}
       <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
-        <div className="w-full max-w-[min(100%,calc(100vh-17rem))]">
+        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
+          <EvalBar whiteWin={barWin} label={barLabel} orientation={orientation} />
+          <div className="min-w-0 flex-1">
           <Board fen={fen} orientation={orientation} lastMove={cursor ? uciKeys(path[cursor - 1]) : undefined}
             badge={(() => {
               const g = practice?.graded.find((x) => x.ply === cursor)
               return g ? { square: path[cursor - 1].slice(2, 4) as Key, kind: judgeBadge(g.exp.judgement) } : null
             })()}
             shapes={shapes} check={inCheck(fen)} movable={movable} />
+          </div>
         </div>
-        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1">
+        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1 pl-8">
           <Button variant="outline" size="icon-sm" title="Back (←)" disabled={cursor === 0} onClick={() => setView(cursor - 1)}><ChevronLeft /></Button>
           <Button variant="outline" size="icon-sm" title="Forward (→)" disabled={atEnd} onClick={() => setView(cursor + 1 >= path.length ? null : cursor + 1)}><ChevronRight /></Button>
           <Button variant="outline" size="sm" disabled={inPractice} onClick={() => { setPath(base); setView(null) }}
@@ -246,7 +260,7 @@ export function OpeningsPage() {
           <Button variant="outline" size="icon-sm" className="ml-auto" title="Flip the board"
             onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}><FlipVertical2 /></Button>
         </div>
-        <div className="w-full max-w-[min(100%,calc(100vh-17rem))]">
+        <div className="w-full max-w-[min(100%,calc(100vh-17rem))] pl-8">
           <MoveStrip>
             <button className="shrink-0 rounded px-1 font-sans text-xs text-muted-foreground hover:bg-accent" onClick={() => setView(0)}>start</button>
             {steps.map((s, i) => (

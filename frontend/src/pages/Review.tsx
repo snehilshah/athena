@@ -150,9 +150,10 @@ export function ReviewPage() {
       else if (e.key === 'Escape') setPreview(null)
       else return
       e.preventDefault()
+      e.stopPropagation()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true) // capture: before tabs/switches grab the arrows
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [step, n])
 
   const goto = (p: number) => {

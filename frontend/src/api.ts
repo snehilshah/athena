@@ -138,6 +138,7 @@ export interface OpeningNode {
   insights: string[]
   eval: string | null
   band_available: boolean
+  white_win: number | null
   masters_games: number
 }
 

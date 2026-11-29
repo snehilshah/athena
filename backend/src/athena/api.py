@@ -479,6 +479,7 @@ def opening_node(body: NodeReq) -> dict:
         "reached": {"games": node.games, "score": round(100 * node.points / node.games)} if node else None,
         "total_games": rep.game_count, "moves": ordered[:12], "insights": insights,
         "eval": format_cp(best.cp if board.turn == chess.WHITE else -best.cp) if best else None,
+        "white_win": round(best.win if board.turn == chess.WHITE else 100 - best.win, 1) if best else None,
         "band_available": band is not None, "masters_games": sum(m["games"] for m in masters),
     }
 

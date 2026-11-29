@@ -328,6 +328,7 @@ export function EndgamesPage() {
         else if (e.key === 'Escape') setSandbox(null)
         else return
         e.preventDefault()
+        e.stopPropagation()
         return
       }
       if (!preview) {
@@ -338,6 +339,7 @@ export function EndgamesPage() {
         else return
         setHint(null)
         e.preventDefault()
+        e.stopPropagation()
         return
       }
       const len = playLine(preview.base, preview.ucis).length
@@ -346,9 +348,10 @@ export function EndgamesPage() {
       else if (e.key === 'Escape') setPreview(null)
       else return
       e.preventDefault()
+      e.stopPropagation()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true) // capture: before tabs/switches grab the arrows
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [preview, history.length, sandbox])
 
   // the move strip under the board (drill or analysis); green = kept the result, red = lost it
