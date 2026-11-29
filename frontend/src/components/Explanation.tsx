@@ -18,15 +18,6 @@ interface Props {
   emptyText?: string
 }
 
-function WinBar({ v }: { v: number }) {
-  return (
-    <span className="relative inline-flex h-5 w-20 items-center justify-center overflow-hidden rounded bg-muted"
-      title={`${v.toFixed(0)}% winning chances`}>
-      <span className="absolute inset-y-0 left-0 bg-chart-2/50" style={{ width: `${v}%` }} />
-      <span className="relative font-mono text-xs font-semibold">{v.toFixed(0)}%</span>
-    </span>
-  )
-}
 
 /** Why the eval changed on the selected move. Every sentence comes from engine lines + code-checked facts. */
 export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyText }: Props) {
@@ -44,12 +35,6 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
         </Badge>
         <span className="font-mono text-lg font-semibold">{m.label}<Fig san={m.san} /></span>
         {you && <span className="text-xs text-muted-foreground">{mine ? 'your move' : "opponent's move"}</span>}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm"
-        title="Winning chances of the player who moved: before (with best play) → after this move">
-        <WinBar v={m.win_before} /> <span className="text-muted-foreground">→</span> <WinBar v={m.win_after} />
-        <span className="text-xs text-muted-foreground">eval {m.eval_before} → {m.eval_after}</span>
       </div>
 
       <ul className="space-y-2 text-sm leading-relaxed">
