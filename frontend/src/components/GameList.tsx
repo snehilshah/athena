@@ -15,15 +15,13 @@ interface Props {
   onImport: (pgn: string) => Promise<void>
 }
 
-// Outcome is shown as a word + a faint wash of colour fading in from the right edge (no coloured borders).
+// Outcome is shown as a small coloured word.
 const OUTCOME = {
   win: { word: 'Won', color: 'var(--judge-best)' },
   loss: { word: 'Lost', color: 'var(--judge-blunder)' },
   draw: { word: 'Draw', color: 'var(--judge-inaccuracy)' },
 } as const
 
-const wash = (color: string) =>
-  `linear-gradient(90deg, color-mix(in oklab, ${color} 4%, transparent), color-mix(in oklab, ${color} 12%, transparent))`
 
 export function GameList({ games, selected, onSelect, onSync, onImport }: Props) {
   const [syncing, setSyncing] = useState(false)
@@ -52,7 +50,7 @@ export function GameList({ games, selected, onSelect, onSync, onImport }: Props)
   }
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r">
+    <aside className="flex h-full w-72 shrink-0 flex-col border-r">
       <div className="flex gap-2 p-3">
         <Button size="sm" variant="secondary" className="flex-1" disabled={syncing} onClick={sync}
           title="Fetch your latest games from chess.com">
@@ -74,10 +72,9 @@ export function GameList({ games, selected, onSelect, onSync, onImport }: Props)
             return (
               <li key={g.id}>
                 <button onClick={() => onSelect(g.id)}
-                  style={g.outcome ? { backgroundImage: wash(OUTCOME[g.outcome].color) } : undefined}
                   className={cn(
                     'w-full rounded-md px-3 py-2 text-left transition-colors hover:bg-accent',
-                    selected === g.id && 'bg-accent ring-1 ring-primary/40',
+                    selected === g.id && 'bg-accent',
                   )}>
                   <div className="flex items-center gap-2">
                     {g.you && (

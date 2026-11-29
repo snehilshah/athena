@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
+import { BoardStage, PreviewNotice } from '@/components/BoardStage'
 
 /**
  * Explore: a free board. Play any move (or click an engine line) and get a live eval plus
@@ -194,65 +195,47 @@ export function ExplorePage() {
   const whiteWin = top ? (turn === 'white' ? top.win : 100 - top.win) : 50
 
   return (
-    <div className="flex min-h-0 flex-1 gap-4 p-4">
-      {/* board column */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
-        <div className="flex w-full max-w-[min(100%,calc(100vh-11rem))] gap-2">
-          <EvalBar whiteWin={whiteWin} label={top?.eval.replace(/^\+/, '') ?? ''} orientation={orientation} />
-          <div className="min-w-0 flex-1">
-            <Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
-              check={inCheck(view.fen)} movable={view.playable ? movable : undefined} />
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" onClick={() => { setPreview(null); setCursor(0) }} title="Start (Home)"><ChevronFirst /></Button>
-          <Button variant="outline" size="icon" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>
-          <Button variant="outline" size="icon" onClick={() => step(1)} title="Forward (→)"><ChevronRight /></Button>
-          <Button variant="outline" size="icon" onClick={() => { setPreview(null); setCursor(moves.length) }} title="End (End)"><ChevronLast /></Button>
-          <Button variant="outline" size="icon" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip (F)"><FlipVertical2 /></Button>
-          <span className="mx-1 h-5 w-px bg-border" />
-          <Button variant="outline" size="sm" onClick={() => reset()} title="Back to the starting position"><RotateCcw /> New board</Button>
-          <Button variant="outline" size="sm" onClick={() => { setFenInput(fen); setFenOpen(true) }}><ClipboardPaste /> Position…</Button>
-        </div>
-        <div className="flex h-8 items-center text-sm">
-          {preview && (
-            <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
-              Previewing: <b>{preview.title}</b> — ← → to step, <b>Esc</b> to go back to your board
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* side panel: fixed header, fixed engine lines, fixed line strip, one scrolling body */}
-      <SidePanel>
-        <PanelSection>
-          <div className="flex h-6 items-center gap-2">
-            <span className="text-sm font-medium">Engine</span>
-            {thinking && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-            <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-              arrows
-              <Switch checked={arrows} onCheckedChange={setArrows} disabled={!engineOn} />
-            </label>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              {engineOn ? 'on' : 'off'}
-              <Switch checked={engineOn} onCheckedChange={setEngineOn} />
-            </label>
-          </div>
-          {/* one fixed row of context: game over / tablebase / opening / paused */}
-          <div className="mt-1 h-4 truncate text-xs" title={tbText ?? analysis?.opening?.name ?? ''}>
+    <div className="flex min-h-0 flex-1">
+      {/* left: the position, board tools, engine switches */}
+      <aside className="flex w-72 shrink-0 flex-col gap-6 border-r p-4">
+        <section>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">Position</div>
+          <div className="min-h-10 text-sm" title={tbText ?? analysis?.opening?.name ?? ''}>
             {analysis?.game_over && analysis.fen === fen ? <>Game over: <b>{analysis.game_over}</b></>
-              : tbText ? <><span className="font-medium text-judge-only">Tablebase:</span> {tbText}</>
-              : analysis?.opening && analysis.fen === fen ? <><span className="text-muted-foreground">{analysis.opening.eco}</span> {analysis.opening.name}</>
-              : !engineOn ? <span className="text-muted-foreground">Engine paused: no CPU used.</span> : null}
+              : tbText ? <span className="text-judge-only">{tbText}</span>
+              : analysis?.opening && analysis.fen === fen ? <>{analysis.opening.name} <span className="text-muted-foreground">{analysis.opening.eco}</span></>
+              : <span className="text-muted-foreground">{cursor === 0 && fen === START_FEN ? 'Starting position' : 'Your own line'}</span>}
           </div>
-        </PanelSection>
-        <PanelSection>
-          <EngineLines fen={fen} lines={lines} rows={3} onPlay={playLineFrom}
-            placeholder={engineOn ? (thinking ? 'Thinking…' : '') : 'Turn the engine on for evals and explanations.'} />
-        </PanelSection>
-        <PanelSection>
-          <div className="mb-1 text-xs font-medium text-muted-foreground">Your line</div>
-          <MoveStrip rows={3}>
+        </section>
+        <section className="-mx-2 space-y-0.5">
+          <Button variant="ghost" className="w-full justify-start" onClick={() => reset()}><RotateCcw /> New board</Button>
+          <Button variant="ghost" className="w-full justify-start" onClick={() => { setFenInput(fen); setFenOpen(true) }}><ClipboardPaste /> Paste a position</Button>
+        </section>
+        <section className="space-y-3">
+          <div className="text-xs font-medium text-muted-foreground">Engine</div>
+          <label className="flex items-center justify-between text-sm">
+            Engine <Switch checked={engineOn} onCheckedChange={setEngineOn} />
+          </label>
+          <label className="flex items-center justify-between text-sm">
+            Arrows <Switch checked={arrows} onCheckedChange={setArrows} disabled={!engineOn} />
+          </label>
+        </section>
+      </aside>
+
+      <BoardStage
+        bar={<EvalBar whiteWin={whiteWin} label={top?.eval.replace(/^\+/, '') ?? ''} orientation={orientation} />}
+        board={<Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
+          check={inCheck(view.fen)} movable={view.playable ? movable : undefined} />}
+        nav={<>
+          <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setCursor(0) }} title="Start (Home)"><ChevronFirst /></Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => step(1)} title="Forward (→)"><ChevronRight /></Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setCursor(moves.length) }} title="End (End)"><ChevronLast /></Button>
+        </>}
+        notice={preview && <PreviewNotice title={preview.title} onBack={() => setPreview(null)} />}
+        actions={<Button variant="ghost" size="icon-sm" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip (F)"><FlipVertical2 /></Button>}
+        below={
+          <MoveStrip>
             {steps.map((s, i) => (
               <button key={i} onClick={() => { setPreview(null); setCursor(i + 1) }}
                 ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
@@ -262,17 +245,31 @@ export function ExplorePage() {
               </button>
             ))}
           </MoveStrip>
-        </PanelSection>
-        {/* the only part that scrolls */}
-        <PanelBody className="p-0">
-          {explaining && !explanation ? (
-            <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Working out why…</p>
-          ) : (
-            <Explanation m={explanation} you={null} preview={preview} onPreview={setPreview}
-              emptyText={engineOn ? 'Make a move and Athena explains it here.' : 'Turn the engine on to get explanations.'} />
-          )}
-        </PanelBody>
-      </SidePanel>
+        }
+      />
+
+      {/* right: engine lines and the explanation */}
+      <div className="flex min-h-0 shrink-0 p-4 pl-0">
+        <SidePanel>
+          <PanelSection>
+            <div className="flex h-6 items-center gap-2">
+              <span className="text-sm font-medium">Engine</span>
+              {thinking && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+            </div>
+          </PanelSection>
+          <PanelSection>
+            <EngineLines fen={fen} lines={lines} rows={3} onPlay={playLineFrom}
+              placeholder={engineOn ? (thinking ? 'Thinking…' : '') : 'Engine is off.'} />
+          </PanelSection>
+          <PanelBody className="p-0">
+            {explaining && !explanation ? (
+              <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Working out why…</p>
+            ) : (
+              <Explanation m={explanation} you={null} preview={preview} onPreview={setPreview} emptyText="" />
+            )}
+          </PanelBody>
+        </SidePanel>
+      </div>
 
       <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}
         onPick={(p) => { if (promo) play(`${promo.from}${promo.to}${p}`); setPromo(null) }} />

@@ -171,6 +171,8 @@
   background-repeat: repeat !important;
 }
 cg-board square.last-move { background-color: var(--board-highlight); }
+/* a soft edge so the board never melts into the page (light squares are close to the light theme's background) */
+.cg-wrap cg-container { box-shadow: 0 0 0 1px color-mix(in oklab, var(--board-dark) 45%, transparent), 0 6px 24px -8px rgba(0, 0, 0, 0.25); }
 
 /* Board colours (picked in Board settings). Each has a light-theme and a slightly dimmer dark-theme version. */
 html[data-board='aqua'] { --board-light: #f2e5bc; --board-dark: #6f9a92; --board-highlight: rgba(215, 153, 33, 0.42); }

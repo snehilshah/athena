@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleHelp, FlipVertical2, Microscope, X } from 'lucide-react'
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleHelp, FlipVertical2, Microscope } from 'lucide-react'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { toast } from 'sonner'
 import { api, type GameDetail, type GameSummary, type Job } from '@/api'
@@ -17,10 +17,11 @@ import { Summary } from '@/components/Summary'
 import { WinGraph } from '@/components/WinGraph'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { replaceQuery } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useScreen } from '@/lib/ai'
+import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { PanelBody, PanelSection, SidePanel } from '@/components/SidePanel'
 
 const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'orange', blunder: 'red' }
 
@@ -182,114 +183,83 @@ export function ReviewPage() {
           openGame(id)
         }} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4">
-          {game ? (
-            <>
-              <div className="truncate text-sm font-medium">
-                {game.white}{game.white_elo ? ` (${game.white_elo})` : ''} – {game.black}{game.black_elo ? ` (${game.black_elo})` : ''}
-              </div>
-              <div className="text-xs text-muted-foreground">{game.result} · {game.time_class ?? game.source}</div>
-            </>
-          ) : (
-            <div className="text-sm text-muted-foreground">No game selected</div>
-          )}
-          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setHelpOpen(true)}>
-            <CircleHelp /> How to read this
-          </Button>
+      {!game || !view ? (
+        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+          Pick a game, or press Sync.
         </div>
+      ) : (
+        <>
+          <BoardStage
+            bar={<EvalBar whiteWin={whiteWin} label={evalLabel} orientation={orientation} />}
+            board={<Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
+              check={inCheck(view.fen)}
+              badge={!preview && current && game ? { square: game.moves[ply - 1].uci.slice(2, 4) as Key, kind: reviewBadge(current) } : null} />}
+            nav={<>
+              <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setPly(0) }} title="Start (Home)"><ChevronFirst /></Button>
+              <Button variant="ghost" size="icon-sm" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>
+              <Button variant="ghost" size="icon-sm" onClick={() => step(1)} title="Forward (→)"><ChevronRight /></Button>
+              <Button variant="ghost" size="icon-sm" onClick={() => { setPreview(null); setPly(n) }} title="End (End)"><ChevronLast /></Button>
+            </>}
+            notice={preview && <PreviewNotice title={preview.title} onBack={() => setPreview(null)} />}
+            actions={<Button variant="ghost" size="icon-sm" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip (F)"><FlipVertical2 /></Button>}
+            below={review && <WinGraph curve={review.white_curve} moves={review.moves} ply={ply}
+              perspective={review.user_color ?? 'white'} onSelect={goto} />}
+          />
 
-        {!game || !view ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Pick a game from the list, or press Sync to fetch your chess.com games.
-          </div>
-        ) : (
-          <div className="flex min-h-0 flex-1 gap-4 p-4">
-            {/* board column */}
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
-              <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
-                <EvalBar whiteWin={whiteWin} label={evalLabel} orientation={orientation} />
-                <div className="min-w-0 flex-1">
-                  <Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
-                    check={inCheck(view.fen)}
-                    badge={!preview && current && game ? { square: game.moves[ply - 1].uci.slice(2, 4) as Key, kind: reviewBadge(current) } : null} />
+          {/* side panel: fixed header, tabs, fixed move table, one scrolling body */}
+          <div className="flex min-h-0 shrink-0 p-4 pl-0">
+            <SidePanel>
+              <PanelSection>
+                <div className="flex h-6 items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {game.white}{game.white_elo ? ` (${game.white_elo})` : ''} – {game.black}{game.black_elo ? ` (${game.black_elo})` : ''}
+                  </span>
+                  <Button variant="ghost" size="icon-xs" title="How to read this" onClick={() => setHelpOpen(true)}><CircleHelp /></Button>
                 </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" size="icon" onClick={() => { setPreview(null); setPly(0) }} title="Start (Home)"><ChevronFirst /></Button>
-                <Button variant="outline" size="icon" onClick={() => step(-1)} title="Back (←)"><ChevronLeft /></Button>
-                <Button variant="outline" size="icon" onClick={() => step(1)} title="Forward (→)"><ChevronRight /></Button>
-                <Button variant="outline" size="icon" onClick={() => { setPreview(null); setPly(n) }} title="End (End)"><ChevronLast /></Button>
-                <Button variant="outline" size="icon" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip (F)"><FlipVertical2 /></Button>
-              </div>
-              {/* reserved slot: the preview notice never pushes the graph down */}
-              <div className="flex h-8 shrink-0 items-center text-sm">
-                {preview && (
-                  <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
-                    Previewing: <b>{preview.title}</b> — use ← → to step through it
-                    <Button variant="ghost" size="xs" onClick={() => setPreview(null)}><X /> Back to game (Esc)</Button>
-                  </div>
-                )}
-              </div>
-              {review && (
-                <div className="w-full max-w-[min(100%,calc(100vh-17rem+2rem))]">
-                  <WinGraph curve={review.white_curve} moves={review.moves} ply={ply}
-                    perspective={review.user_color ?? 'white'} onSelect={goto} />
-                </div>
-              )}
-            </div>
-
-            {/* side panel */}
-            <div className="flex w-[26rem] shrink-0 flex-col gap-3">
-              {!review && (
-                <div className="space-y-3 rounded-lg border bg-card p-4">
-                  <div className="font-medium">This game hasn't been analysed yet</div>
-                  <p className="text-sm text-muted-foreground">
-                    Stockfish checks every position, then Athena explains each turning point. Takes about a minute on
-                    4 CPU threads at low priority. Results are saved, so it only happens once per game.
-                  </p>
+                <div className="text-xs text-muted-foreground">{game.result} · {game.time_class ?? game.source}</div>
+              </PanelSection>
+              {!review ? (
+                <PanelBody>
+                  <div className="font-medium">Not analysed yet</div>
+                  <p className="text-sm text-muted-foreground">Takes about a minute. Saved after that.</p>
                   {reviewing ? (
                     <div className="space-y-1">
                       <Progress value={job!.total ? (100 * job!.done) / job!.total : 0} />
                       <div className="text-xs text-muted-foreground">
-                        {job!.status === 'queued' ? 'Waiting for the engine…' : `Analysing position ${job!.done} of ${job!.total}`}
+                        {job!.status === 'queued' ? 'Waiting for the engine…' : `Position ${job!.done} of ${job!.total}`}
                       </div>
                     </div>
                   ) : (
                     <Button onClick={async () => setJob(await api.startReview(game.id))}><Microscope /> Analyse this game</Button>
                   )}
-                </div>
-              )}
-
-              <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col">
-                <TabsList className="w-full">
-                  <TabsTrigger value="move">This move</TabsTrigger>
-                  <TabsTrigger value="summary" disabled={!review}>Game summary</TabsTrigger>
-                </TabsList>
-                <TabsContent value="move" className="flex min-h-0 flex-1 flex-col gap-3">
-                  {/* fixed-height move table on top so it never jumps; the explanation fills the rest and scrolls */}
-                  <div className="h-[40%] min-h-48 shrink-0 overflow-hidden rounded-lg border bg-card">
-                    <MoveList moves={game.moves} review={review?.moves ?? null} ply={ply} onSelect={goto} />
-                  </div>
-                  <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
-                    {review ? (
+                </PanelBody>
+              ) : (
+                <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
+                  <PanelSection className="py-1.5">
+                    <TabsList className="w-full">
+                      <TabsTrigger value="move">This move</TabsTrigger>
+                      <TabsTrigger value="summary">Summary</TabsTrigger>
+                    </TabsList>
+                  </PanelSection>
+                  <TabsContent value="move" className="flex min-h-0 flex-1 flex-col">
+                    {/* fixed-height move table so it never jumps; the explanation fills the rest and scrolls */}
+                    <div className="h-[40%] min-h-48 shrink-0 overflow-hidden border-b">
+                      <MoveList moves={game.moves} review={review.moves} ply={ply} onSelect={goto} />
+                    </div>
+                    <PanelBody className="p-0">
                       <Explanation m={current} you={review.user_color} preview={preview} onPreview={setPreview}
                         onTryInstead={current ? () => navigate(`/explore?fen=${encodeURIComponent(current.fen_before)}`) : undefined} />
-                    ) : (
-                      <p className="p-4 text-sm text-muted-foreground">Explanations appear after analysis.</p>
-                    )}
-                  </ScrollArea>
-                </TabsContent>
-                <TabsContent value="summary" className="min-h-0 flex-1">
-                  <ScrollArea className="h-full rounded-lg border bg-card">
-                    {review && <Summary game={game} review={review} onSelect={goto} />}
-                  </ScrollArea>
-                </TabsContent>
-              </Tabs>
-            </div>
+                    </PanelBody>
+                  </TabsContent>
+                  <TabsContent value="summary" className="flex min-h-0 flex-1 flex-col">
+                    <PanelBody className="p-0"><Summary game={game} review={review} onSelect={goto} /></PanelBody>
+                  </TabsContent>
+                </Tabs>
+              )}
+            </SidePanel>
           </div>
-        )}
-      </div>
+        </>
+      )}
       <Help open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )

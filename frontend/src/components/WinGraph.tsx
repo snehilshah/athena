@@ -28,14 +28,13 @@ export function WinGraph({ curve, moves, ply, perspective, onSelect }: Props) {
   const hm = hover && hover > 0 ? moves[hover - 1] : null
 
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <div className="mb-1.5 flex justify-between text-xs">
-        <span className="font-medium">Your winning chances</span>
-        <span className="text-muted-foreground">
-          {hm ? `${hm.label}${hm.san} · ${val(hover!).toFixed(0)}%` : ''}
+    <div className="relative h-full overflow-hidden rounded-md" title="Your winning chances">
+      {hm && (
+        <span className="pointer-events-none absolute top-1 right-2 rounded bg-background/80 px-1 font-mono text-xs">
+          {hm.label}{hm.san} · {val(hover!).toFixed(0)}%
         </span>
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-24 w-full cursor-pointer"
+      )}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full cursor-pointer"
         onMouseMove={(e) => setHover(pick(e))} onMouseLeave={() => setHover(null)} onClick={(e) => onSelect(pick(e))}>
         <rect width={W} height={H} className="fill-muted" />
         <polygon points={`0,${H} ${pts} ${W},${H}`} className="fill-chart-2/35" />

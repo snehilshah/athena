@@ -87,7 +87,7 @@ export function EngineLines({ fen, lines, rows, onPlay, evalText = (e) => e, pla
  */
 export function MoveStrip({ children, rows = 3, className }: { children: ReactNode; rows?: number; className?: string }) {
   return (
-    <ScrollArea className={cn('w-full rounded-md border bg-muted/20', className)} style={{ height: `${rows * 1.5 + 0.5}rem` }}>
+    <ScrollArea className={cn('w-full rounded-md bg-muted/30', className)} style={{ height: `${rows * 1.5 + 0.5}rem` }}>
       <div className="flex flex-wrap content-start gap-x-1 p-1 font-mono text-sm [&>*]:leading-6">{children}</div>
     </ScrollArea>
   )

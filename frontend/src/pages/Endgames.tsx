@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
+import { BoardStage, PreviewNotice } from '@/components/BoardStage'
 
 type Status = 'ongoing' | 'solved' | 'failed'
 interface Entry { fen: string; last?: string; grade?: EgGrade; status?: Status; pending?: boolean }
@@ -405,9 +406,9 @@ export function EndgamesPage() {
     <li key={d.key}>
       <button onClick={() => start(d)}
         className={cn('flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent',
-          drill?.key === d.key && 'bg-accent ring-1 ring-primary/40')}>
+          drill?.key === d.key && 'bg-accent')}>
         <span className="min-w-0 flex-1 truncate">{d.title}</span>
-        <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">{goalBadge}</Badge>
+        <span className="text-xs text-muted-foreground">{goalBadge}</span>
         {solved.has(d.key) && <CheckCircle2 className="size-3.5 text-judge-best" />}
       </button>
     </li>
@@ -435,13 +436,10 @@ export function EndgamesPage() {
         </ScrollArea>
       </aside>
 
-      {/* board */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
-        <div className="relative flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
-          <div className={cn('flex transition-opacity', sandbox ? 'opacity-100' : 'invisible opacity-0')}>
-            <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />
-          </div>
-          <div className={cn('min-w-0 flex-1', sandbox && 'board-analysis')}>
+      <BoardStage
+        bar={sandbox && <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />}
+        board={<>
+          <div className={cn(sandbox && 'board-analysis')}>
             <Board fen={boardFen} orientation={drill?.you ?? 'white'} lastMove={boardLast ? uciKeys(boardLast) : undefined}
               shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable}
               badge={badge} badgeTitle={badgeTitle} />
@@ -451,30 +449,19 @@ export function EndgamesPage() {
               <FlaskConical className="size-3" /> Analysis
             </Badge>
           )}
-        </div>
-        {/* fixed-height rows under the board: controls, move box, preview notice */}
-        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1 pl-8">
-          <Button variant="outline" size="icon-sm" title="Back (←)" onClick={stepBack}
+        </>}
+        nav={<>
+          <Button variant="ghost" size="icon-sm" title="Back (←)" onClick={stepBack}
             disabled={sandbox ? sandbox.cursor === 0 : cursor === 0}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon-sm" title="Forward (→)" onClick={stepFwd}
+          <Button variant="ghost" size="icon-sm" title="Forward (→)" onClick={stepFwd}
             disabled={sandbox ? sandbox.cursor === sandbox.entries.length - 1 : atEnd}><ChevronRight /></Button>
-          <span className="ml-1 text-xs text-muted-foreground">{sandbox ? 'Analysis moves' : 'Moves'} · ← → to step</span>
-          <Button variant="outline" size="sm" className="ml-auto" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
-        </div>
-        <div className="w-full max-w-[min(100%,calc(100vh-17rem))] pl-8">
-          {sandbox
-            ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
-            : strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
-        </div>
-        <div className="flex h-8 w-full max-w-[min(100%,calc(100vh-17rem))] items-center pl-8 text-sm">
-          {preview && (
-            <div className="flex w-full items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
-              <span className="min-w-0 flex-1 truncate">Showing: <b>{preview.title}</b> — ← → to step</span>
-              <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Back (Esc)</Button>
-            </div>
-          )}
-        </div>
-      </div>
+        </>}
+        notice={preview && <PreviewNotice title={preview.title} onBack={() => setPreview(null)} />}
+        actions={<Button variant="ghost" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>}
+        below={sandbox
+          ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
+          : strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
+      />
 
       {/* side panel: fixed header, fixed engine lines, tabs, one scrolling body, fixed actions */}
       <div className="flex min-h-0 shrink-0 p-4 pl-0">
@@ -486,7 +473,6 @@ export function EndgamesPage() {
                   <FlaskConical className="size-4 text-[#7fa29c]" />
                   <span className="font-medium">Free analysis</span>
                   {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-                  <span className="ml-auto text-xs text-muted-foreground">Esc to leave</span>
                 </div>
                 <div className="mt-1 truncate text-xs">
                   {sbPos?.game_over ? <>Game over: <b>{sbPos.game_over}</b></>
@@ -515,10 +501,12 @@ export function EndgamesPage() {
             ) : null}
           </PanelSection>
 
+          {sandbox && (
           <PanelSection>
             <EngineLines fen={sbFen} lines={sandbox ? sbLines : []} rows={2} onPlay={sbPlayLine} evalText={evalWord}
-              placeholder={sandbox ? (sbPos?.game_over ? 'Game over.' : 'Engine thinking…') : 'Engine lines show in analysis: drag any piece, or press Analyse.'} />
+              placeholder={sandbox ? (sbPos?.game_over ? 'Game over.' : 'Engine thinking…') : ''} />
           </PanelSection>
+          )}
 
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
             <PanelSection className="py-1.5">

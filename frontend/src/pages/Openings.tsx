@@ -20,6 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { JUDGEMENT } from '@/judgement'
 import { useScreen } from '@/lib/ai'
 import { cn, replaceQuery } from '@/lib/utils'
+import { BoardStage } from '@/components/BoardStage'
 
 interface Graded { ply: number; san: string; label: string; exp: MoveExplanation }
 interface Practice { startLen: number; rating: number; graded: Graded[]; done: boolean; ackPly?: number }
@@ -234,33 +235,27 @@ export function OpeningsPage() {
     <div className="flex min-h-0 flex-1">
       <OpeningList mine={mine} color={color} current={current} fromStart={base.length === 0} onChoose={choose} locked={inPractice} />
 
-      {/* board */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
-        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
-          <EvalBar whiteWin={barWin} label={barLabel} orientation={orientation} />
-          <div className="min-w-0 flex-1">
+      <BoardStage
+        bar={<EvalBar whiteWin={barWin} label={barLabel} orientation={orientation} />}
+        board={
           <Board fen={fen} orientation={orientation} lastMove={cursor ? uciKeys(path[cursor - 1]) : undefined}
             badge={(() => {
               const g = practice?.graded.find((x) => x.ply === cursor)
               return g ? { square: path[cursor - 1].slice(2, 4) as Key, kind: judgeBadge(g.exp.judgement) } : null
             })()}
             shapes={shapes} check={inCheck(fen)} movable={movable} />
-          </div>
-        </div>
-        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1 pl-8">
-          <Button variant="outline" size="icon-sm" title="Back (←)" disabled={cursor === 0} onClick={() => setView(cursor - 1)}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon-sm" title="Forward (→)" disabled={atEnd} onClick={() => setView(cursor + 1 >= path.length ? null : cursor + 1)}><ChevronRight /></Button>
-          <Button variant="outline" size="sm" disabled={inPractice} onClick={() => { setPath(base); setView(null) }}
-            title="Back to where this opening starts">
-            <RotateCcw /> Restart
-          </Button>
-          <span className="ml-2 text-xs text-muted-foreground">
-            <span className="text-judge-best">Green arrow</span>: best move · <span className="text-foreground/70">grey</span>: your usual move
-          </span>
-          <Button variant="outline" size="icon-sm" className="ml-auto" title="Flip the board"
+        }
+        nav={<>
+          <Button variant="ghost" size="icon-sm" title="Back (←)" disabled={cursor === 0} onClick={() => setView(cursor - 1)}><ChevronLeft /></Button>
+          <Button variant="ghost" size="icon-sm" title="Forward (→)" disabled={atEnd} onClick={() => setView(cursor + 1 >= path.length ? null : cursor + 1)}><ChevronRight /></Button>
+        </>}
+        actions={<>
+          <Button variant="ghost" size="sm" disabled={inPractice} onClick={() => { setPath(base); setView(null) }}
+            title="Back to where this opening starts"><RotateCcw /> Restart</Button>
+          <Button variant="ghost" size="icon-sm" title="Flip the board"
             onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}><FlipVertical2 /></Button>
-        </div>
-        <div className="w-full max-w-[min(100%,calc(100vh-17rem))] pl-8">
+        </>}
+        below={
           <MoveStrip>
             <button className="shrink-0 rounded px-1 font-sans text-xs text-muted-foreground hover:bg-accent" onClick={() => setView(0)}>start</button>
             {steps.map((s, i) => (
@@ -271,8 +266,8 @@ export function OpeningsPage() {
               </button>
             ))}
           </MoveStrip>
-        </div>
-      </div>
+        }
+      />
 
       {/* side panel */}
       <div className="flex min-h-0 shrink-0 p-4 pl-0">
@@ -456,7 +451,7 @@ function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
     <li key={`${o.color}:${o.name}`}>
       <button disabled={locked} onClick={() => onChoose(o.color, o.moves)}
         className={cn('flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
-          current === o && 'bg-accent ring-1 ring-primary/40')}>
+          current === o && 'bg-accent')}>
         <span className="min-w-0 flex-1 truncate">{o.name}</span>
         <span className="text-xs text-muted-foreground tabular-nums">{o.games}</span>
         <span className="w-9 text-right text-xs tabular-nums"><ScoreText score={o.score} /></span>
@@ -476,7 +471,7 @@ function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
           <li>
             <button disabled={locked} onClick={() => onChoose(c, [])}
               className={cn('w-full rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:opacity-50',
-                color === c && !current && fromStart && 'bg-accent ring-1 ring-primary/40')}>
+                color === c && !current && fromStart && 'bg-accent')}>
               From move 1
             </button>
           </li>

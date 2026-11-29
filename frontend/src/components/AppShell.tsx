@@ -1,16 +1,14 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BookOpen, Bot, ChessKing, FlaskConical, Microscope, Moon, Palette, Sun, Swords } from 'lucide-react'
+import { BookOpen, Bot, ChessKing, FlaskConical, Microscope, Moon, Palette, PanelLeftClose, PanelLeftOpen, Sun, Swords } from 'lucide-react'
 import { useState } from 'react'
 import { BoardSettings } from '@/components/BoardSettings'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { briefForAI } from '@/lib/ai'
 import { Toaster } from '@/components/ui/sonner'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail,
-  SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { useTheme } from '@/lib/theme'
 
@@ -46,7 +44,6 @@ export const SECTIONS: { label: string; items: Section[] }[] = [
   },
 ]
 
-const ALL = SECTIONS.flatMap((g) => g.items)
 
 function AppSidebar() {
   const { dark, toggle } = useTheme()
@@ -94,6 +91,9 @@ function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
+            <CopyForAI />
+          </SidebarMenuItem>
+          <SidebarMenuItem>
             <SidebarMenuButton onClick={() => setBoardOpen(true)} tooltip="Board">
               <Palette />
               <span>Board</span>
@@ -104,6 +104,9 @@ function AppSidebar() {
               {dark ? <Sun /> : <Moon />}
               <span>{dark ? 'Light theme' : 'Dark theme'}</span>
             </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <Collapse />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -118,37 +121,36 @@ function CopyForAI() {
   const copy = () => {
     toast.promise(briefForAI().then((md) => navigator.clipboard.writeText(md)), {
       loading: 'Collecting the engine facts…',
-      success: 'Copied. Paste it into any AI chat (Claude, ChatGPT, Gemini…).',
+      success: 'Copied. Paste it into any AI chat.',
       error: (e: Error) => `Couldn't copy: ${e.message}`,
     })
   }
   return (
-    <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={copy} />}>
-        <Bot /> Copy for AI
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72">
-        Copies this position, the moves, Stockfish's lines and Athena's verdict as a prompt for any AI chat.
-        For Claude Code / Codex / Gemini CLI, connect Athena's MCP server instead: run <code>./athena ai-setup</code>.
-      </TooltipContent>
-    </Tooltip>
+    <SidebarMenuButton onClick={copy} tooltip="Copy this position for an AI chat">
+      <Bot />
+      <span>Copy for AI</span>
+    </SidebarMenuButton>
   )
 }
 
-/** Sidebar navigation + a slim top bar + the current page. */
-export function AppShell() {
-  const { pathname } = useLocation()
-  const { dark } = useTheme()
-  const section = ALL.find((s) => pathname.startsWith(s.path))
+/** Collapse / expand the sidebar. */
+function Collapse() {
+  const { open, toggleSidebar } = useSidebar()
   return (
-    <SidebarProvider className="h-svh overflow-hidden">
+    <SidebarMenuButton onClick={toggleSidebar} tooltip={open ? 'Collapse' : 'Expand'}>
+      {open ? <PanelLeftClose /> : <PanelLeftOpen />}
+      <span>Collapse</span>
+    </SidebarMenuButton>
+  )
+}
+
+/** Sidebar navigation (icons only unless expanded) + the current page. Nothing else around the board. */
+export function AppShell() {
+  const { dark } = useTheme()
+  return (
+    <SidebarProvider className="h-svh overflow-hidden" defaultOpen={document.cookie.includes('sidebar_state=true')}>
       <AppSidebar />
       <SidebarInset className="min-w-0 overflow-hidden">
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger className="text-muted-foreground" />
-          <span className="text-sm font-medium">{section?.title ?? 'Athena'}</span>
-          <CopyForAI />
-        </header>
         <div className="flex min-h-0 flex-1 flex-col">
           <Outlet />
         </div>

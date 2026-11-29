@@ -22,6 +22,7 @@ import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
+import { BoardStage, PreviewNotice } from '@/components/BoardStage'
 
 /** A position in the puzzle. `mark`: how the move into it was judged. */
 interface Entry {
@@ -383,13 +384,10 @@ export function TacticsPage() {
     <div className="flex min-h-0 flex-1">
       <PuzzleMenu ov={ov} pick={pick} onPick={(p) => next(p)} refresh={refresh} />
 
-      {/* board */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
-        <div className="relative flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
-          <div className={cn('flex transition-opacity', sandbox ? 'opacity-100' : 'invisible opacity-0')}>
-            <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={you} />
-          </div>
-          <div className={cn('min-w-0 flex-1', sandbox && 'board-analysis')}>
+      <BoardStage
+        bar={sandbox && <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={you} />}
+        board={<>
+          <div className={cn(sandbox && 'board-analysis')}>
             <Board fen={boardFen} orientation={you} lastMove={boardLast ? uciKeys(boardLast) : undefined}
               shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} badge={badge} />
           </div>
@@ -398,34 +396,22 @@ export function TacticsPage() {
               <FlaskConical className="size-3" /> Analysis
             </Badge>
           )}
-        </div>
-        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1 pl-8">
-          <Button variant="outline" size="icon-sm" title="Back (←)" onClick={stepBack}
+        </>}
+        nav={<>
+          <Button variant="ghost" size="icon-sm" title="Back (←)" onClick={stepBack}
             disabled={sandbox ? sandbox.cursor === 0 : cursor === 0 || busy}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon-sm" title="Forward (→)" onClick={stepFwd}
+          <Button variant="ghost" size="icon-sm" title="Forward (→)" onClick={stepFwd}
             disabled={sandbox ? sandbox.cursor === sandbox.entries.length - 1 : atEnd || busy}><ChevronRight /></Button>
-          <span className="ml-1 text-xs text-muted-foreground">{sandbox ? 'Analysis moves' : 'Moves'} · ← → to step</span>
-          <Button variant="outline" size="sm" className="ml-auto" disabled={!puzzle || !!sandbox} onClick={() => enterSandbox(fen)}>
-            <FlaskConical /> Analyse
-          </Button>
-          <Button variant="outline" size="sm" disabled={!puzzle || busy} onClick={() => puzzle && load(puzzle)} title="Start this puzzle again">
-            <RotateCcw /> Retry
-          </Button>
-        </div>
-        <div className="w-full max-w-[min(100%,calc(100vh-17rem))] pl-8">
-          {sandbox
-            ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
-            : strip(history, cursor, (i) => { if (!busy) { setCursor(i); setPreview(null) } })}
-        </div>
-        <div className="flex h-8 w-full max-w-[min(100%,calc(100vh-17rem))] items-center pl-8 text-sm">
-          {preview && (
-            <div className="flex w-full items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
-              <span className="min-w-0 flex-1 truncate">Showing: <b>{preview.title}</b> — ← → to step</span>
-              <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Back (Esc)</Button>
-            </div>
-          )}
-        </div>
-      </div>
+        </>}
+        notice={preview && <PreviewNotice title={preview.title} onBack={() => setPreview(null)} />}
+        actions={<>
+          <Button variant="ghost" size="sm" disabled={!puzzle || !!sandbox} onClick={() => enterSandbox(fen)}><FlaskConical /> Analyse</Button>
+          <Button variant="ghost" size="sm" disabled={!puzzle || busy} onClick={() => puzzle && load(puzzle)} title="Start this puzzle again"><RotateCcw /> Retry</Button>
+        </>}
+        below={sandbox
+          ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
+          : strip(history, cursor, (i) => { if (!busy) { setCursor(i); setPreview(null) } })}
+      />
 
       {/* side panel: fixed header, fixed engine lines, one scrolling body, fixed actions */}
       <div className="flex min-h-0 shrink-0 p-4 pl-0">
@@ -436,10 +422,9 @@ export function TacticsPage() {
                 <div className="flex items-center gap-2 text-sm">
                   <FlaskConical className="size-4 text-[#7fa29c]" />
                   <span className="font-medium">Free analysis</span>
-                  <span className="ml-auto text-xs text-muted-foreground">Esc to leave</span>
                 </div>
                 <div className="mt-1 truncate text-xs text-muted-foreground">
-                  {sbOver ? <>Game over: <b className="text-foreground">{sbOver}</b></> : <>{SIDE_NAME(sbTurn)} to move · move either side</>}
+                  {sbOver ? <>Game over: <b className="text-foreground">{sbOver}</b></> : <>{SIDE_NAME(sbTurn)} to move</>}
                 </div>
               </>
             ) : (
@@ -469,10 +454,12 @@ export function TacticsPage() {
             )}
           </PanelSection>
 
+          {sandbox && (
           <PanelSection>
             <EngineLines fen={sbFen} lines={sandbox ? sbLines : []} rows={2} onPlay={sbPlayLine}
-              placeholder={sandbox ? (sbOver ? 'Game over.' : 'Engine thinking…') : 'Engine lines show in analysis: drag any piece, or press Analyse.'} />
+              placeholder={sandbox ? (sbOver ? 'Game over.' : 'Engine thinking…') : ''} />
           </PanelSection>
+          )}
 
           <PanelBody>
             {sandbox ? (
@@ -550,11 +537,7 @@ function PuzzleBrief({ puzzle, done }: { puzzle: Puzzle; done: boolean }) {
           <p className="leading-relaxed text-muted-foreground">{puzzle.note}</p>
         </>
       ) : (
-        <p className="leading-relaxed text-muted-foreground">
-          From a real Lichess game{puzzle.opening ? <> in the <b className="text-foreground">{puzzle.opening}</b></> : null}.
-          Your opponent has just moved. Find the best move for {SIDE_NAME(puzzle.color)}
-          {puzzle.moves.length > 2 ? ', then keep finding the best moves until the tactic is complete.' : '.'}
-        </p>
+        puzzle.moves.length > 2 && <p className="text-muted-foreground">{Math.floor(puzzle.moves.length / 2)} moves to find</p>
       )}
       {themes.length > 0 && (done ? (
         <div className="flex flex-wrap gap-1">
@@ -729,7 +712,7 @@ function PuzzleMenu({ ov, pick, onPick, refresh }: {
       <li key={`${p.mode}:${p.value ?? ''}`}>
         <button disabled={disabled} onClick={() => onPick(p)}
           className={cn('flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
-            active && 'bg-accent ring-1 ring-primary/40')}>
+            active && 'bg-accent')}>
           {icon}
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
