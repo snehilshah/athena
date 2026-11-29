@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Key } from '@lichess-org/chessground/types'
 import type { DrawShape } from '@lichess-org/chessground/draw'
-import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CircleX, FlipVertical2, Loader2, Play, RotateCcw, Square, Undo2, X, Zap } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CircleX, FlipVertical2, Loader2, Play, RotateCcw, Search, Square, Undo2, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningWhy, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
@@ -12,6 +12,7 @@ import { RepertoireTable, ScoreText } from '@/components/RepertoireTable'
 import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -60,6 +61,7 @@ export function OpeningsPage() {
   const [thinking, setThinking] = useState(false)
   const [grading, setGrading] = useState(false)
   const [guide, setGuide] = useState(() => localStorage.getItem(GUIDE_KEY) !== '1')
+  const [base, setBase] = useState<string[]>(() => (params.get('moves') ?? '').split(',').filter(Boolean)) // where Restart goes
 
   useEffect(() => { api.myOpenings().then(setMine).catch((e) => toast.error(e.message)) }, [])
 
@@ -86,6 +88,7 @@ export function OpeningsPage() {
     setColor(c)
     setOrientation(c)
     setPath(moves)
+    setBase(moves)
     setView(null)
     setTab('moves')
   }
@@ -218,7 +221,7 @@ export function OpeningsPage() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <OpeningList mine={mine} color={color} current={current} onChoose={choose} locked={inPractice} />
+      <OpeningList mine={mine} color={color} current={current} fromStart={base.length === 0} onChoose={choose} locked={inPractice} />
 
       {/* board */}
       <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
@@ -233,8 +236,8 @@ export function OpeningsPage() {
         <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1">
           <Button variant="outline" size="icon-sm" title="Back (←)" disabled={cursor === 0} onClick={() => setView(cursor - 1)}><ChevronLeft /></Button>
           <Button variant="outline" size="icon-sm" title="Forward (→)" disabled={atEnd} onClick={() => setView(cursor + 1 >= path.length ? null : cursor + 1)}><ChevronRight /></Button>
-          <Button variant="outline" size="sm" disabled={inPractice} onClick={() => { setPath(current?.moves ?? []); setView(null) }}
-            title={current ? `Back to the start of the ${current.name}` : 'Back to the first move'}>
+          <Button variant="outline" size="sm" disabled={inPractice} onClick={() => { setPath(base); setView(null) }}
+            title="Back to where this opening starts">
             <RotateCcw /> Restart
           </Button>
           <span className="ml-2 text-xs text-muted-foreground">
@@ -267,7 +270,10 @@ export function OpeningsPage() {
               <Button variant="ghost" size="icon-xs" title="How this page works" onClick={() => setGuide((g) => !g)}><CircleHelp /></Button>
             </div>
             <div className="mt-1 truncate text-xs text-muted-foreground">
-              You play <b className="text-foreground">{color}</b> · {node?.your_turn === false ? 'their move' : 'your move'}
+              You play <button className="font-semibold text-foreground underline decoration-dotted underline-offset-2 hover:text-primary disabled:no-underline"
+                disabled={inPractice} title="Switch sides"
+                onClick={() => { setColor(color === 'white' ? 'black' : 'white'); setOrientation(color === 'white' ? 'black' : 'white') }}>{color}</button>
+              {' '}· {node?.your_turn === false ? 'their move' : 'your move'}
             </div>
           </PanelSection>
 
@@ -390,7 +396,7 @@ function Guide({ onClose }: { onClose: () => void }) {
     <div className="relative rounded-md border border-dashed p-3 pr-8 text-sm">
       <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-1.5" title="Hide" onClick={onClose}><X /></Button>
       <ol className="list-decimal space-y-1 pl-4">
-        <li>Pick an opening on the left.</li>
+        <li>Pick an opening on the left, or search for a new one.</li>
         <li>Click moves to follow your games.</li>
         <li>Press <b>Practise from here</b> to play it.</li>
       </ol>
@@ -423,9 +429,17 @@ function PracticeSummary({ graded }: { graded: Graded[] }) {
 }
 
 /** Left column: your openings, most played first, by colour. */
-function OpeningList({ mine, color, current, onChoose, locked }: {
-  mine: MyOpening[]; color: Side; current: MyOpening | null; onChoose: (c: Side, moves: string[]) => void; locked: boolean
+function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
+  mine: MyOpening[]; color: Side; current: MyOpening | null; fromStart: boolean; onChoose: (c: Side, moves: string[]) => void; locked: boolean
 }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<{ name: string; moves: string[]; color: Side }[]>([])
+  useEffect(() => {
+    if (!q.trim()) return
+    const ctl = new AbortController()
+    const t = setTimeout(() => api.openingSearch(q, ctl.signal).then(setResults).catch(() => {}), 150)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [q])
   const item = (o: MyOpening) => (
     <li key={`${o.color}:${o.name}`}>
       <button disabled={locked} onClick={() => onChoose(o.color, o.moves)}
@@ -450,7 +464,7 @@ function OpeningList({ mine, color, current, onChoose, locked }: {
           <li>
             <button disabled={locked} onClick={() => onChoose(c, [])}
               className={cn('w-full rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:opacity-50',
-                color === c && !current && 'bg-accent ring-1 ring-primary/40')}>
+                color === c && !current && fromStart && 'bg-accent ring-1 ring-primary/40')}>
               From move 1
             </button>
           </li>
@@ -469,12 +483,34 @@ function OpeningList({ mine, color, current, onChoose, locked }: {
   }
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r">
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 p-3">
-          <div className="px-3 text-sm font-medium">Your openings</div>
-          {side('white')}
-          {side('black')}
+      <div className="shrink-0 border-b p-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find any opening, e.g. Berlin" className="h-8 pl-8"
+            onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }} />
         </div>
+      </div>
+      <ScrollArea className="min-h-0 flex-1">
+        {q.trim() ? (
+          <ul className="space-y-0.5 p-3">
+            {results.map((r) => (
+              <li key={r.name}>
+                <button disabled={locked} onClick={() => { onChoose(r.color, r.moves); setQ('') }}
+                  className="w-full rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50">
+                  <div className="truncate" title={r.name}>{r.name}</div>
+                  <div className="text-xs text-muted-foreground">as {r.color}</div>
+                </button>
+              </li>
+            ))}
+            {results.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No opening by that name.</li>}
+          </ul>
+        ) : (
+          <div className="space-y-4 p-3">
+            <div className="px-3 text-sm font-medium">Your openings</div>
+            {side('white')}
+            {side('black')}
+          </div>
+        )}
       </ScrollArea>
     </aside>
   )

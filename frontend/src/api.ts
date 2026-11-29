@@ -202,6 +202,8 @@ export const api = {
   job: (id: string) => call<Job>(`/api/jobs/${id}`),
   openingWhy: (moves: string[], usual: string | null, signal?: AbortSignal) => call<OpeningWhy>(
     '/api/openings/why', { method: 'POST', body: JSON.stringify({ moves, usual }), signal }),
+  openingSearch: (q: string, signal?: AbortSignal) =>
+    call<{ eco: string; name: string; moves: string[]; color: Side }[]>(`/api/openings/search?q=${encodeURIComponent(q)}`, { signal }),
   myOpenings: () => call<MyOpening[]>('/api/openings/mine'),
   openingNode: (color: Side, moves: string[], signal?: AbortSignal) =>
     call<OpeningNode>('/api/openings/node', { method: 'POST', body: JSON.stringify({ color, moves }), signal }),

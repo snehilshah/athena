@@ -401,6 +401,12 @@ def opening_why(body: WhyReq) -> dict:
     return out
 
 
+@app.get("/api/openings/search")
+def openings_search(q: str) -> list[dict]:
+    """Any named opening, by name: 'berlin', 'london', 'kings indian'..."""
+    return openings.search(q)
+
+
 @app.post("/api/openings/node")
 def opening_node(body: NodeReq) -> dict:
     """Everything about one position of your repertoire: your games, masters, players at your rating, engine."""
