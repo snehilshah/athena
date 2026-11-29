@@ -9,6 +9,7 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciK
 import { Board } from '@/components/Board'
 import { Explanation } from '@/components/Explanation'
 import { RepertoireTable } from '@/components/RepertoireTable'
+import { MoveStrip } from '@/components/SidePanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -191,14 +192,17 @@ export function OpeningsPage() {
         </div>
 
         {/* line from the start */}
-        <div className="flex min-h-8 flex-wrap items-center gap-x-1 gap-y-0.5 rounded-lg border bg-card px-2 py-1.5 font-mono text-sm">
-          <button className="rounded px-1 text-xs text-muted-foreground hover:bg-accent" disabled={inPractice} onClick={() => setPath([])}>start</button>
-          {steps.map((s, i) => (
-            <button key={i} disabled={inPractice} onClick={() => setPath((p) => p.slice(0, i + 1))}
-              className={cn('rounded px-1 hover:bg-accent', i === steps.length - 1 && 'bg-primary/20 font-semibold')}>
-              {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
-            </button>
-          ))}
+        <div className="shrink-0 rounded-lg border bg-card px-2 py-0.5">
+          <MoveStrip>
+            <button className="shrink-0 rounded px-1 text-xs text-muted-foreground hover:bg-accent" disabled={inPractice} onClick={() => setPath([])}>start</button>
+            {steps.map((s, i) => (
+              <button key={i} disabled={inPractice} onClick={() => setPath((p) => p.slice(0, i + 1))}
+                ref={i === steps.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+                className={cn('shrink-0 rounded px-1 hover:bg-accent', i === steps.length - 1 && 'bg-primary/20 font-semibold')}>
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
+              </button>
+            ))}
+          </MoveStrip>
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col">
@@ -284,33 +288,39 @@ export function OpeningsPage() {
                       {practice.done ? 'Finished' : waitingForChoice ? 'Retry or continue' : yourTurn ? 'Your move' : 'Opponent thinking…'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  {/* single fixed row: your graded moves (scrolls sideways) */}
+                  <MoveStrip>
+                    {practice.graded.length === 0 && <span className="text-xs text-muted-foreground">Your graded moves appear here.</span>}
                     {practice.graded.map((g, i) => (
-                      <Badge key={i} variant="outline" className="font-mono" style={{ color: JUDGEMENT[g.exp.judgement].color }}>
+                      <Badge key={i} variant="outline" className="shrink-0 font-mono" style={{ color: JUDGEMENT[g.exp.judgement].color }}
+                        ref={i === practice.graded.length - 1 ? (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}>
                         {g.label}{g.san}
                       </Badge>
                     ))}
-                  </div>
-                  {waitingForChoice && (
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={retry}><Undo2 /> Take back and retry</Button>
-                      <Button size="sm" variant="outline" onClick={() => setPractice({ ...practice, ackPly: last!.ply })}>
-                        Continue anyway
-                      </Button>
-                    </div>
-                  )}
-                  {practice.done && summary && (
-                    <div className="text-sm">
-                      {Object.entries(summary).map(([j, n]) => `${n} ${JUDGEMENT[j as keyof typeof JUDGEMENT].label.toLowerCase()}`).join(' · ')}
-                    </div>
-                  )}
-                  <div className="flex gap-2">
+                  </MoveStrip>
+                  {/* fixed action row: buttons are disabled, never added or removed */}
+                  <div className="flex h-8 items-center gap-2">
                     {practice.done ? (
-                      <Button size="sm" onClick={() => { setPath((p) => p.slice(0, practice.startLen)); setPractice({ ...practice, graded: [], done: false }) }}>
-                        <RotateCcw /> Practice again
-                      </Button>
-                    ) : null}
-                    <Button size="sm" variant="outline" onClick={() => { setPractice(null); setTab('repertoire') }}><Square /> Stop</Button>
+                      <>
+                        <Button size="sm" onClick={() => { setPath((p) => p.slice(0, practice.startLen)); setPractice({ ...practice, graded: [], done: false }) }}>
+                          <RotateCcw /> Again
+                        </Button>
+                        <span className="min-w-0 flex-1 truncate text-xs">
+                          {summary && Object.entries(summary).map(([j, n]) => `${n} ${JUDGEMENT[j as keyof typeof JUDGEMENT].label.toLowerCase()}`).join(' · ')}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant={waitingForChoice ? 'default' : 'outline'} disabled={!waitingForChoice} onClick={retry}>
+                          <Undo2 /> Retry
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={!waitingForChoice}
+                          onClick={() => setPractice({ ...practice, ackPly: last!.ply })}>
+                          Continue anyway
+                        </Button>
+                      </>
+                    )}
+                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setPractice(null); setTab('repertoire') }}><Square /> Stop</Button>
                   </div>
                 </div>
                 <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">

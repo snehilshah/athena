@@ -9,6 +9,8 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from 
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { EndgameVerdict, Spoiler } from '@/components/EndgameVerdict'
+import { EngineLines, MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Preview } from '@/components/LineChips'
 import { PromotionDialog } from '@/components/PromotionDialog'
 import { Badge } from '@/components/ui/badge'
@@ -73,6 +75,7 @@ export function EndgamesPage() {
   const [sandbox, setSandbox] = useState<Sandbox | null>(null)
   const [sbPos, setSbPos] = useState<EgPosition | null>(null)
   const [sbEngine, setSbEngine] = useState<Analysis | null>(null)
+  const [tab, setTab] = useState('feedback')
 
   useEffect(() => {
     api.lessons().then(setLessons).catch((e) => toast.error(e.message))
@@ -109,6 +112,7 @@ export function EndgamesPage() {
     setHint(null)
     setPreview(null)
     setSandbox(null)
+    setTab('feedback')
     replaceQuery({ drill: d.key })
     if (sideToMove(d.fen) !== d.you) opponentMoves(d.fen, 0)
   }, [opponentMoves])
@@ -129,6 +133,7 @@ export function EndgamesPage() {
     setPreview(null)
     const before = fen
     const at = cursor // moving from an earlier position replaces everything after it
+    setTab('feedback')
     // show the move at once (otherwise the board redraws the old position while we wait: the piece "jumps back")
     const optimistic = playLine(before, [uci])[0]
     if (optimistic) {
@@ -187,6 +192,7 @@ export function EndgamesPage() {
     const at = base.cursor
     // instantly; the verdict is filled in below
     setSandbox({ entries: [...base.entries.slice(0, at + 1), { fen: opt.fen, last: uci }], cursor: at + 1 })
+    setTab((t) => (t === 'lesson' ? 'feedback' : t))
     setBusy(true)
     setPreview(null)
     setHint(null)
@@ -336,22 +342,23 @@ export function EndgamesPage() {
 
   // the move strip under the board (drill or analysis); green = kept the result, red = lost it
   const strip = (entries: Entry[], at: number, jump: (i: number) => void) => (
-    <div className="flex max-w-[min(100%,calc(100vh-11rem))] flex-wrap justify-center gap-x-1 gap-y-0.5 font-mono text-sm">
+    <MoveStrip>
+      {entries.length <= 1 && <span className="text-xs text-muted-foreground">Your moves appear here. ← → step through them.</span>}
       {entries.map((h, i) => {
         if (i === 0 || !h.last) return null
         const st = playLine(entries[i - 1].fen, [h.last])[0]
         if (!st) return null
         const label = st.label.endsWith('...') && i > 1 ? '' : st.label
         return (
-          <button key={i} onClick={() => jump(i)}
+          <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
             title={h.grade ? (h.grade.kept ? 'kept the result' : 'lost the result') : "opponent's move"}
-            className={cn('rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
+            className={cn('shrink-0 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
               h.grade && (h.grade.kept ? 'text-judge-best' : 'text-judge-blunder'))}>
             {label && <span className="text-muted-foreground">{label}</span>}{st.san}
           </button>
         )
       })}
-    </div>
+    </MoveStrip>
   )
 
   const stepBack = () => {
@@ -408,8 +415,8 @@ export function EndgamesPage() {
       </aside>
 
       {/* board */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-3 p-4">
-        <div className="relative flex w-full max-w-[min(100%,calc(100vh-11rem))] gap-2">
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
+        <div className="relative flex w-full max-w-[min(100%,calc(100vh-12rem))] gap-2">
           <div className={cn('flex transition-opacity', sandbox ? 'opacity-100' : 'invisible opacity-0')}>
             <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />
           </div>
@@ -423,105 +430,144 @@ export function EndgamesPage() {
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" title="Back (←)" onClick={stepBack}
+        {/* fixed-height rows under the board: controls, move strip, preview notice */}
+        <div className="flex w-full max-w-[min(100%,calc(100vh-12rem))] items-center gap-1 pl-8">
+          <Button variant="outline" size="icon-sm" title="Back (←)" onClick={stepBack}
             disabled={sandbox ? sandbox.cursor === 0 : cursor === 0}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon" title="Forward (→)" onClick={stepFwd}
+          <Button variant="outline" size="icon-sm" title="Forward (→)" onClick={stepFwd}
             disabled={sandbox ? sandbox.cursor === sandbox.entries.length - 1 : atEnd}><ChevronRight /></Button>
-          {sandbox ? (
-            <Button variant="outline" size="sm" onClick={() => setSandbox(null)}><X /> Back to the drill</Button>
-          ) : (
-            <>
-              <Button variant="outline" size="sm" disabled={busy || cursor === 0} onClick={takeBack}><Undo2 /> Take back</Button>
-              <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
-              <Button variant="outline" size="sm" disabled={!canMove} onClick={showHint}><Lightbulb /> Hint</Button>
-              <Button variant="outline" size="sm" disabled={!drill} onClick={() => enterSandbox(fen)}><FlaskConical /> Analyse</Button>
-            </>
+          <div className="min-w-0 flex-1 px-1">
+            {sandbox
+              ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
+              : strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
+          </div>
+          <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
+        </div>
+        <div className="flex h-8 w-full max-w-[min(100%,calc(100vh-12rem))] items-center pl-8 text-sm">
+          {preview && (
+            <div className="flex w-full items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
+              <span className="min-w-0 flex-1 truncate">Showing: <b>{preview.title}</b> — ← → to step</span>
+              <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Back (Esc)</Button>
+            </div>
           )}
         </div>
-        {sandbox
-          ? sandbox.entries.length > 1 && strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
-          : history.length > 1 && strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
-        {preview && (
-          <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-sm">
-            Showing: <b>{preview.title}</b> — ← → to step
-            <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Back (Esc)</Button>
-          </div>
-        )}
       </div>
 
-      {/* lesson + feedback */}
-      <div className="flex w-[24rem] shrink-0 flex-col gap-3 overflow-y-auto p-4 pl-0">
-        {drill && (
-          <div className="space-y-2 rounded-lg border bg-card p-4">
-            <div className="text-xs text-muted-foreground">{drill.subtitle}</div>
-            <div className="font-medium">{drill.title}</div>
-            <div className="text-sm">
-              You play <b>{drill.you}</b>. Goal: <b className="text-primary">
-                {drill.goal === 'win' ? 'win (mate, or promote with the win intact)' : `hold the draw for ${drill.hold} moves`}</b>
-            </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
-            {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
-          </div>
-        )}
+      {/* side panel: fixed header, fixed engine lines, tabs, one scrolling body, fixed actions */}
+      <div className="flex min-h-0 shrink-0 p-4 pl-0">
+        <SidePanel className={cn(sandbox && 'border-[#5f7773]/70')}>
+          <PanelSection className="h-[4.25rem]">
+            {sandbox ? (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <FlaskConical className="size-4 text-[#7fa29c]" />
+                  <span className="font-medium">Free analysis</span>
+                  {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                  <span className="ml-auto text-xs text-muted-foreground">Esc to leave</span>
+                </div>
+                <div className="mt-1 truncate text-xs">
+                  {sbPos?.game_over ? <>Game over: <b>{sbPos.game_over}</b></>
+                    : sbPos?.result ? <>{SIDE_NAME(sbTurn)} to move · perfect play: <b className={cn(
+                        sbPos.result === 'draw' ? '' : (sbPos.result === 'win') === (sbTurn === 'white') ? 'text-judge-best' : 'text-judge-blunder')}>
+                        {sbPos.result === 'draw' ? 'draw' : `${SIDE_NAME(sbPos.result === 'win' ? sbTurn : other(sbTurn))} wins`}</b></>
+                    : <span className="text-muted-foreground">…</span>}
+                </div>
+              </>
+            ) : drill ? (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate font-medium" title={drill.title}>{drill.title}</span>
+                  {busy && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {state === 'solved' ? 'Solved' : state === 'failed' ? 'Game over' : canMove ? 'Your move'
+                      : mistakeOpen ? 'Take back?' : busy ? 'Opponent…' : '← → to step'}
+                  </span>
+                </div>
+                <div className="mt-1 truncate text-xs text-muted-foreground">
+                  You play <b className="text-foreground">{drill.you}</b> · Goal:{' '}
+                  <b className="text-primary">{drill.goal === 'win' ? 'win' : `hold ${drill.hold} moves`}</b>
+                  {' '}· moves {yourMoves}{drill.goal === 'draw' ? `/${drill.hold}` : ''}
+                </div>
+              </>
+            ) : null}
+          </PanelSection>
 
-        {sandbox ? (
-          <div className="space-y-3 rounded-lg border border-judge-only/50 bg-card p-4">
-            <div className="flex items-center gap-2 text-sm">
-              <FlaskConical className="size-4 text-judge-only" />
-              <span className="font-medium">Free analysis</span>
-              {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-              <Button variant="ghost" size="xs" className="ml-auto" onClick={() => setSandbox(null)}>Back to the drill (Esc)</Button>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Move for either side (or just drag a piece during a drill). Every move is judged exactly by the
-              tablebase; the engine lines show how Stockfish would continue. Your drill is untouched.
-            </p>
-            <div className="rounded-md bg-muted/50 px-3 py-2 text-sm">
-              {sbPos?.game_over ? <>Game over: <b>{sbPos.game_over}</b></>
-                : sbPos?.result ? <>{SIDE_NAME(sbTurn)} to move. With perfect play: <b className={cn(
-                    sbPos.result === 'draw' ? 'text-foreground' : (sbPos.result === 'win') === (sbTurn === 'white') ? 'text-judge-best' : 'text-judge-blunder')}>
-                    {sbPos.result === 'draw' ? 'draw' : `${SIDE_NAME(sbPos.result === 'win' ? sbTurn : other(sbTurn))} wins`}</b></>
-                : <Loader2 className="size-3.5 animate-spin" />}
-            </div>
-            <div className="min-h-[3.25rem] space-y-1">
-              {sbLines.map((l, i) => {
-                const ps = playLine(sbFen, l.uci).slice(0, 8)
-                return (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="mt-0.5 min-w-12 shrink-0 rounded bg-muted px-1 py-0.5 text-center font-mono text-xs font-semibold">
-                      {evalWord(l.eval)}
-                    </span>
-                    <div className="flex min-w-0 flex-wrap gap-x-1 gap-y-0.5 font-mono text-xs">
-                      {ps.map((st, j) => (
-                        <button key={j} onClick={() => sbPlayLine(l.uci.slice(0, j + 1))} title="Play up to this move"
-                          className={cn('rounded px-0.5 hover:bg-accent', j === 0 && 'font-semibold text-primary')}>
-                          {st.label && <span className="text-muted-foreground">{st.label}</span>}{st.san}
-                        </button>
-                      ))}
+          <PanelSection>
+            <EngineLines fen={sbFen} lines={sandbox ? sbLines : []} rows={2} onPlay={sbPlayLine} evalText={evalWord}
+              placeholder={sandbox ? (sbPos?.game_over ? 'Game over.' : 'Engine thinking…') : 'Engine lines show in analysis: drag any piece, or press Analyse.'} />
+          </PanelSection>
+
+          <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
+            <PanelSection className="py-1.5">
+              <TabsList className="w-full">
+                <TabsTrigger value="feedback">Feedback</TabsTrigger>
+                <TabsTrigger value="lesson">Lesson</TabsTrigger>
+                <TabsTrigger value="moves" disabled={!sandbox}>Every move</TabsTrigger>
+              </TabsList>
+            </PanelSection>
+
+            <TabsContent value="feedback" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                {sandbox ? (
+                  sbGrade ? (
+                    <EndgameVerdict grade={sbGrade} who={`${SIDE_NAME(other(sbTurn))}'s`} opponent={SIDE_NAME(sbTurn)}
+                      preview={preview} onPreview={setPreview} />
+                  ) : (
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      Move for either side. Every move is judged exactly by the tablebase; the engine lines above show how
+                      Stockfish would continue. Your drill is untouched.
+                    </p>
+                  )
+                ) : (
+                  <>
+                    {state === 'solved' && (
+                      <div className="flex items-center gap-2 rounded-md bg-judge-best/15 p-3 text-sm">
+                        <Trophy className="size-4 text-judge-best" /> Solved. The perfect defender couldn't stop you.
+                      </div>
+                    )}
+                    {grade && drill ? (
+                      <EndgameVerdict grade={grade} opponent={SIDE_NAME(other(drill.you))} preview={preview} onPreview={setPreview} />
+                    ) : drill && (
+                      <>
+                        <p className="text-sm leading-relaxed">{drill.idea}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Every move is checked against the tablebase, an exact database of all positions with 5 or fewer
+                          pieces. The opponent always plays its best move.
+                        </p>
+                      </>
+                    )}
+                  </>
+                )}
+              </PanelBody>
+            </TabsContent>
+
+            <TabsContent value="lesson" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                {drill && (
+                  <>
+                    <div className="text-xs text-muted-foreground">{drill.subtitle}</div>
+                    <div className="font-medium">{drill.title}</div>
+                    <div className="text-sm">
+                      You play <b>{drill.you}</b>. Goal: <b className="text-primary">
+                        {drill.goal === 'win' ? 'win (mate, or promote with the win intact)' : `hold the draw for ${drill.hold} moves`}</b>
                     </div>
-                  </div>
-                )
-              })}
-              {!sbLines.length && !sbPos?.game_over && <div className="text-xs text-muted-foreground">Engine thinking…</div>}
-            </div>
-            {sbGrade && (
-              <EndgameVerdict grade={sbGrade} who={`${SIDE_NAME(other(sbTurn))}'s`} opponent={SIDE_NAME(sbTurn)}
-                preview={preview} onPreview={setPreview} />
-            )}
-            {!sbPos?.game_over && (
-              <Button variant="outline" size="sm" disabled={busy} onClick={sbReply}>
-                <Bot /> Best move for {SIDE_NAME(sbTurn)}
-              </Button>
-            )}
-            {sbPos && sbPos.moves.length > 0 && (
-              <Spoiler id={sbFen} label={`What every ${SIDE_NAME(sbTurn)} move does`}>
-                {(['win', 'draw', 'loss'] as const).map((r) => {
+                    <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
+                    {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
+                  </>
+                )}
+              </PanelBody>
+            </TabsContent>
+
+            <TabsContent value="moves" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                {sbPos && sbPos.moves.length > 0 ? (['win', 'draw', 'loss'] as const).map((r) => {
                   const ms = sbPos.moves.filter((m) => m.result === r)
                   if (!ms.length) return null
                   return (
                     <div key={r} className="space-y-1">
-                      <div className="text-xs text-muted-foreground">{r === 'win' ? 'Wins' : r === 'draw' ? 'Draws' : 'Loses'}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {SIDE_NAME(sbTurn)} {r === 'win' ? 'wins' : r === 'draw' ? 'draws' : 'loses'} after
+                      </div>
                       <div className="flex flex-wrap gap-1">
                         {ms.map((m) => (
                           <button key={m.uci} onClick={() => sbMove(m.uci)}
@@ -533,47 +579,33 @@ export function EndgamesPage() {
                       </div>
                     </div>
                   )
-                })}
-              </Spoiler>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3 rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="font-medium">Your moves</span>
-              <span className="text-muted-foreground">{yourMoves}{drill?.goal === 'draw' ? ` / ${drill.hold}` : ''}</span>
-              {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-              <span className="ml-auto text-xs text-muted-foreground">
-                {state === 'solved' ? 'Solved' : state === 'failed' ? 'Game over: press ← to go back'
-                  : canMove ? (atEnd ? 'Your move' : 'Your move (replaces what came after)')
-                  : mistakeOpen ? 'Take back?' : busy ? 'Opponent…' : '← → to step'}
-              </span>
-            </div>
+                }) : <p className="text-sm text-muted-foreground">No moves here.</p>}
+              </PanelBody>
+            </TabsContent>
+          </Tabs>
 
-            {state === 'solved' && (
-              <div className="flex items-center gap-2 rounded-md bg-judge-best/15 p-3 text-sm">
-                <Trophy className="size-4 text-judge-best" /> Solved. The perfect defender couldn't stop you.
-              </div>
+          <PanelFooter className="flex-nowrap">
+            {sandbox ? (
+              <>
+                <Button size="sm" variant="outline" disabled={busy || !!sbPos?.game_over} onClick={sbReply}>
+                  <Bot /> Best move for {SIDE_NAME(sbTurn)}
+                </Button>
+                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setSandbox(null)}><X /> Back to the drill</Button>
+              </>
+            ) : (
+              <>
+                <Button size="sm" variant={mistakeOpen ? 'default' : 'outline'} disabled={busy || cursor === 0} onClick={takeBack}>
+                  <Undo2 /> Take back
+                </Button>
+                <Button size="sm" variant="outline" disabled={!mistakeOpen} onClick={() => opponentMoves(fen, cursor)}>Play on</Button>
+                <Button size="sm" variant="outline" disabled={!canMove} onClick={showHint}><Lightbulb /> Hint</Button>
+                <Button size="sm" variant="outline" className="ml-auto" disabled={!drill} onClick={() => enterSandbox(fen)}>
+                  <FlaskConical /> Analyse
+                </Button>
+              </>
             )}
-
-            {grade && drill && (
-              <EndgameVerdict grade={grade} opponent={SIDE_NAME(other(drill.you))} preview={preview} onPreview={setPreview}
-                actions={!grade.kept && (
-                  <div className="flex flex-wrap gap-2">
-                    {state === 'ongoing' && <Button size="sm" onClick={takeBack}><Undo2 /> Take back and retry</Button>}
-                    <Button size="sm" variant="outline" onClick={() => enterSandbox(fen)}><FlaskConical /> Try moves here</Button>
-                    {mistakeOpen && <Button size="sm" variant="outline" onClick={() => opponentMoves(fen, cursor)}>Play on</Button>}
-                  </div>
-                )} />
-            )}
-            {!grade && state === 'ongoing' && (
-              <p className="text-xs text-muted-foreground">
-                Every move is checked against the tablebase, an exact database of all positions with 5 or fewer pieces.
-                The opponent always plays its best move.
-              </p>
-            )}
-          </div>
-        )}
+          </PanelFooter>
+        </SidePanel>
       </div>
 
       <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}

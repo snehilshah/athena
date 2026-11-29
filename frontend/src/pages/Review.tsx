@@ -209,12 +209,15 @@ export function ReviewPage() {
                 <Button variant="outline" size="icon" onClick={() => { setPreview(null); setPly(n) }} title="End (End)"><ChevronLast /></Button>
                 <Button variant="outline" size="icon" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip (F)"><FlipVertical2 /></Button>
               </div>
-              {preview && (
-                <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-sm">
-                  Previewing: <b>{preview.title}</b> — use ← → to step through it
-                  <Button variant="ghost" size="xs" onClick={() => setPreview(null)}><X /> Back to game (Esc)</Button>
-                </div>
-              )}
+              {/* reserved slot: the preview notice never pushes the graph down */}
+              <div className="flex h-8 shrink-0 items-center text-sm">
+                {preview && (
+                  <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
+                    Previewing: <b>{preview.title}</b> — use ← → to step through it
+                    <Button variant="ghost" size="xs" onClick={() => setPreview(null)}><X /> Back to game (Esc)</Button>
+                  </div>
+                )}
+              </div>
               {review && (
                 <div className="w-full max-w-[min(100%,calc(100vh-17rem+2rem))]">
                   <WinGraph curve={review.white_curve} moves={review.moves} ply={ply}

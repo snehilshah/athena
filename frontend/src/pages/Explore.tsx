@@ -12,11 +12,11 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciK
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { Explanation, type Preview } from '@/components/Explanation'
+import { EngineLines, MoveStrip, PanelBody, PanelSection, SidePanel } from '@/components/SidePanel'
 import { PromotionDialog } from '@/components/PromotionDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
 
@@ -183,6 +183,9 @@ export function ExplorePage() {
   }
 
   const lines = analysis?.fen === fen ? analysis.lines : []
+  const tb = analysis?.fen === fen ? analysis.tablebase : null
+  const tbText = tb ? `${turn} to move ${tb.result === 'win' ? 'wins' : tb.result === 'loss' ? 'loses' : 'draws'} · keeps it: ${
+    tb.moves.filter((m) => m.result === tb.result).map((m) => m.san).join(', ')}` : null
   const top = lines[0]
   const whiteWin = top ? (turn === 'white' ? top.win : 100 - top.win) : 50
 
@@ -207,18 +210,19 @@ export function ExplorePage() {
           <Button variant="outline" size="sm" onClick={() => reset()} title="Back to the starting position"><RotateCcw /> New board</Button>
           <Button variant="outline" size="sm" onClick={() => { setFenInput(fen); setFenOpen(true) }}><ClipboardPaste /> Position…</Button>
         </div>
-        {preview && (
-          <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-sm">
-            Previewing: <b>{preview.title}</b> — ← → to step, <b>Esc</b> to go back to your board
-          </div>
-        )}
+        <div className="flex h-8 items-center text-sm">
+          {preview && (
+            <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
+              Previewing: <b>{preview.title}</b> — ← → to step, <b>Esc</b> to go back to your board
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* side panel */}
-      <div className="flex w-[26rem] shrink-0 flex-col gap-3">
-        {/* engine */}
-        <div className="shrink-0 space-y-2 rounded-lg border bg-card p-3">
-          <div className="flex items-center gap-2">
+      {/* side panel: fixed header, fixed engine lines, fixed line strip, one scrolling body */}
+      <SidePanel>
+        <PanelSection>
+          <div className="flex h-6 items-center gap-2">
             <span className="text-sm font-medium">Engine</span>
             {thinking && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
             <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
@@ -230,67 +234,42 @@ export function ExplorePage() {
               <Switch checked={engineOn} onCheckedChange={setEngineOn} />
             </label>
           </div>
-          {analysis?.opening && analysis.fen === fen && (
-            <div className="text-xs"><span className="text-muted-foreground">{analysis.opening.eco}</span> {analysis.opening.name}</div>
-          )}
-          {analysis?.tablebase && analysis.fen === fen && (
-            <div className="text-xs">
-              <span className="font-medium text-judge-only">Tablebase:</span> {turn} to move{' '}
-              <b>{analysis.tablebase.result === 'win' ? 'wins' : analysis.tablebase.result === 'loss' ? 'loses' : 'draws'}</b>
-              {' '}with best play. Moves that keep it:{' '}
-              {analysis.tablebase.moves.filter((m) => m.result === analysis.tablebase!.result).map((m) => m.san).join(', ')}
-            </div>
-          )}
-          {analysis?.game_over && analysis.fen === fen && <div className="text-sm">Game over: {analysis.game_over}</div>}
-          {!engineOn && <p className="text-xs text-muted-foreground">Engine paused: no CPU used. Turn it on for evals and explanations.</p>}
-          <div className="min-h-[5.5rem] space-y-1">
-            {lines.map((l, i) => {
-              const ps = playLine(fen, l.uci).slice(0, 8)
-              return (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="mt-0.5 w-12 shrink-0 rounded bg-muted px-1 py-0.5 text-center font-mono text-xs font-semibold"
-                    title={`${turn} winning chances: ${l.win.toFixed(0)}%`}>{l.eval}</span>
-                  <div className="flex min-w-0 flex-wrap gap-x-1 gap-y-0.5 font-mono text-xs">
-                    {ps.map((s, j) => (
-                      <button key={j} onClick={() => playLineFrom(l.uci.slice(0, j + 1))} title="Play up to this move"
-                        className={cn('rounded px-0.5 hover:bg-accent', j === 0 && 'font-semibold text-primary')}>
-                        {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+          {/* one fixed row of context: game over / tablebase / opening / paused */}
+          <div className="mt-1 h-4 truncate text-xs" title={tbText ?? analysis?.opening?.name ?? ''}>
+            {analysis?.game_over && analysis.fen === fen ? <>Game over: <b>{analysis.game_over}</b></>
+              : tbText ? <><span className="font-medium text-judge-only">Tablebase:</span> {tbText}</>
+              : analysis?.opening && analysis.fen === fen ? <><span className="text-muted-foreground">{analysis.opening.eco}</span> {analysis.opening.name}</>
+              : !engineOn ? <span className="text-muted-foreground">Engine paused: no CPU used.</span> : null}
           </div>
-        </div>
-
-        {/* your line */}
-        <div className="shrink-0 rounded-lg border bg-card">
-          <div className="border-b px-3 py-1.5 text-xs font-medium text-muted-foreground">Your line</div>
-          <ScrollArea className="h-20">
-            <div className="flex flex-wrap gap-x-1 gap-y-0.5 p-2 font-mono text-sm">
-              {steps.length === 0 && <span className="text-xs text-muted-foreground">Drag a piece to make a move.</span>}
-              {steps.map((s, i) => (
-                <button key={i} onClick={() => { setPreview(null); setCursor(i + 1) }}
-                  className={cn('rounded px-1 hover:bg-accent', i + 1 === cursor && 'bg-primary/20 font-semibold',
-                    i + 1 > cursor && 'text-muted-foreground')}>
-                  {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
-                </button>
-              ))}
-            </div>
-          </ScrollArea>
-        </div>
-
-        {/* explanation of the last move */}
-        <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
+        </PanelSection>
+        <PanelSection>
+          <EngineLines fen={fen} lines={lines} rows={3} onPlay={playLineFrom}
+            placeholder={engineOn ? (thinking ? 'Thinking…' : '') : 'Turn the engine on for evals and explanations.'} />
+        </PanelSection>
+        <PanelSection>
+          <div className="text-xs font-medium text-muted-foreground">Your line</div>
+          <MoveStrip>
+            {steps.length === 0 && <span className="text-xs text-muted-foreground">Drag a piece to make a move.</span>}
+            {steps.map((s, i) => (
+              <button key={i} onClick={() => { setPreview(null); setCursor(i + 1) }}
+                ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+                className={cn('shrink-0 rounded px-1 hover:bg-accent', i + 1 === cursor && 'bg-primary/20 font-semibold',
+                  i + 1 > cursor && 'text-muted-foreground')}>
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
+              </button>
+            ))}
+          </MoveStrip>
+        </PanelSection>
+        {/* the only part that scrolls */}
+        <PanelBody className="p-0">
           {explaining && !explanation ? (
             <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Working out why…</p>
           ) : (
             <Explanation m={explanation} you={null} preview={preview} onPreview={setPreview}
               emptyText={engineOn ? 'Make a move and Athena explains it here.' : 'Turn the engine on to get explanations.'} />
           )}
-        </ScrollArea>
-      </div>
+        </PanelBody>
+      </SidePanel>
 
       <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}
         onPick={(p) => { if (promo) play(`${promo.from}${promo.to}${p}`); setPromo(null) }} />
