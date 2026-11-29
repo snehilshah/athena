@@ -53,6 +53,8 @@ export interface MoveReview {
   found_only_move: boolean
   best_pv: string[]
   refutation_pv: string[]
+  punish_reasons?: string[]
+  answer_reasons?: string[]
 }
 
 export interface Moment {
@@ -152,6 +154,22 @@ export interface EgPosition {
   moves: { uci: string; san: string; result: 'win' | 'draw' | 'loss' }[]
 }
 export interface EgMoveResult { grade: EgGrade; fen: string; status: 'ongoing' | 'solved' | 'failed'; reply: EgReply | null }
+export interface Puzzle {
+  id: string; source: 'lichess' | 'mine'; fen: string; moves: string[]; color: Side; rating: number | null
+  themes: { key: string; name: string }[]; opening: string | null; kind: 'punish' | 'defend' | null; note: string | null
+  line: string[]; game_id: string | null; ply: number | null; url: string | null; tries: number; solved_before: boolean
+}
+export interface TacticsTask {
+  kind: '' | 'import' | 'scan'; status: 'idle' | 'running' | 'done' | 'stopped' | 'error'
+  done: number; total: number; found: number; error: string | null
+}
+export interface TacticsOverview {
+  lichess: number; mine: number; puzzle_db: boolean; rating: { rating: number; games: number }
+  openings: { name: string; color: Side; count: number }[]; themes: { key: string; name: string }[]
+  attempted: number; solved: number; to_retry: number
+  scan: { games: number; scanned: number; found: number }; task: TacticsTask
+}
+export type TacticsMode = 'mix' | 'mine' | 'opening' | 'theme' | 'retry'
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
@@ -190,6 +208,15 @@ export const api = {
     '/api/endgames/hint', { method: 'POST', body: JSON.stringify({ fen }) }),
   analyse: (fen: string, signal?: AbortSignal, multipv = 3) =>
     call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen, multipv }), signal }),
+  tactics: () => call<TacticsOverview>('/api/tactics'),
+  tacticsImport: () => call<TacticsTask>('/api/tactics/import', { method: 'POST' }),
+  tacticsScan: (games = 50) => call<TacticsTask>(`/api/tactics/scan?games=${games}`, { method: 'POST' }),
+  tacticsStop: () => call<TacticsTask>('/api/tactics/stop', { method: 'POST' }),
+  tacticsNext: (mode: TacticsMode, value?: string, exclude?: string) => call<{ puzzle: Puzzle | null }>(
+    '/api/tactics/next', { method: 'POST', body: JSON.stringify({ mode, value, exclude }) }),
+  tacticsPuzzle: (id: string) => call<Puzzle>(`/api/tactics/puzzle/${encodeURIComponent(id)}`),
+  tacticsResult: (id: string, solved: boolean) => call<{ rating: number; games: number; delta: number; first: boolean }>(
+    '/api/tactics/result', { method: 'POST', body: JSON.stringify({ id, solved }) }),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>
     call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
 }

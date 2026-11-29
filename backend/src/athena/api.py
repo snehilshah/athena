@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import chesscom, db, endgames, explorer, openings, repertoire
+from . import chesscom, db, endgames, explorer, openings, repertoire, tactics
 from . import tablebase as tb
 from .maia import maia
 from .config import settings
@@ -62,10 +62,12 @@ class EngineService:
             self._engine = Engine(db.connect())
         return self._engine
 
-    def analyse(self, board: chess.Board, nodes: int | None = None, multipv: int | None = None) -> list[Line]:
+    def analyse(self, board: chess.Board, nodes: int | None = None, multipv: int | None = None,
+                cache: bool = True) -> list[Line]:
         with self._lock:
-            lines = self._get().analyse(board, nodes=nodes, multipv=multipv)
-            self._get().commit()
+            lines = self._get().analyse(board, nodes=nodes, multipv=multipv, cache=cache)
+            if cache:
+                self._get().commit()
             return lines
 
     def commit(self) -> None:
@@ -562,6 +564,132 @@ def eg_position(body: FenReq) -> dict:
     moves = [{"uci": m.uci(), "san": board.san(m), "result": tb.simple(r)} for m, r, _ in endgames.ranked_moves(board)]
     return {"turn": "white" if board.turn == chess.WHITE else "black", "game_over": over,
             "result": moves[0]["result"] if moves else None, "moves": moves}
+
+
+# ---------------------------------------------------------------- tactics
+
+with _db_lock:
+    tactics.connect_schema(_conn)
+
+
+@dataclass
+class TacticsTask:
+    """The one background tactics task: building the Lichess set, or scanning your games for puzzles."""
+    kind: str = ""                 # import | scan
+    status: str = "idle"           # idle | running | done | stopped | error
+    done: int = 0
+    total: int = 0
+    found: int = 0
+    error: str | None = None
+    stop: bool = False
+
+
+_tt = TacticsTask()
+
+
+def _tt_json() -> dict:
+    return {k: v for k, v in _tt.__dict__.items() if k != "stop"}
+
+
+def _run_import() -> None:
+    conn = db.connect()
+    try:
+        def progress(n: int) -> None:
+            _tt.done = n
+        r = tactics.import_lichess(conn, settings().chesscom_username, progress)
+        _tt.found, _tt.status = r.kept, "done"
+    except Exception as ex:  # noqa: BLE001
+        _tt.status, _tt.error = "error", str(ex)
+    finally:
+        conn.close()
+
+
+def _run_scan(limit: int) -> None:
+    conn = db.connect()
+    try:
+        tactics.connect_schema(conn)
+        games = tactics.games_to_scan(conn, limit)
+        _tt.total = len(games)
+        user = settings().chesscom_username
+        for i, g in enumerate(games):
+            if _tt.stop:
+                _tt.status = "stopped"
+                return
+            with _queue_lock:                 # a game review waits for at most one game's scan
+                rows = tactics.scan_game(engine_service, g, user)  # type: ignore[arg-type]
+            tactics.save_scanned(conn, g["id"], rows)
+            _tt.done, _tt.found = i + 1, _tt.found + len(rows)
+            time.sleep(0.5)                   # breathing room: keeps the CPU (and fans) calmer
+        _tt.status = "done"
+    except Exception as ex:  # noqa: BLE001
+        _tt.status, _tt.error = "error", str(ex)
+    finally:
+        conn.close()
+
+
+def _start(kind: str, target, *args) -> dict:
+    if _tt.status == "running":
+        return _tt_json()
+    _tt.__init__(kind=kind, status="running")  # type: ignore[misc]
+    threading.Thread(target=target, args=args, daemon=True).start()
+    return _tt_json()
+
+
+class TacticsNextReq(BaseModel):
+    mode: str = "mix"            # mix | mine | opening | theme | retry
+    value: str | None = None
+    exclude: str | None = None
+
+
+class TacticsResultReq(BaseModel):
+    id: str
+    solved: bool
+
+
+@app.get("/api/tactics")
+def tactics_overview() -> dict:
+    with _db_lock:
+        return {**tactics.overview(_conn), "task": _tt_json()}
+
+
+@app.post("/api/tactics/import")
+def tactics_import() -> dict:
+    if not settings().puzzles_file.exists():
+        raise HTTPException(400, "The Lichess puzzle database isn't downloaded.")
+    return _start("import", _run_import)
+
+
+@app.post("/api/tactics/scan")
+def tactics_scan(games: int = 50) -> dict:
+    return _start("scan", _run_scan, max(1, min(600, games)))
+
+
+@app.post("/api/tactics/stop")
+def tactics_stop() -> dict:
+    _tt.stop = True
+    return _tt_json()
+
+
+@app.post("/api/tactics/next")
+def tactics_next(body: TacticsNextReq) -> dict:
+    with _db_lock:
+        p = tactics.pick(_conn, body.mode, body.value, body.exclude)
+        return {"puzzle": tactics.puzzle_json(_conn, p) if p else None}
+
+
+@app.get("/api/tactics/puzzle/{puzzle_id:path}")
+def tactics_puzzle(puzzle_id: str) -> dict:
+    rows = _q("SELECT * FROM puzzles WHERE id = ?", (puzzle_id,))
+    if not rows:
+        raise HTTPException(404, "puzzle not found")
+    with _db_lock:
+        return tactics.puzzle_json(_conn, rows[0])
+
+
+@app.post("/api/tactics/result")
+def tactics_result(body: TacticsResultReq) -> dict:
+    with _db_lock:
+        return tactics.record(_conn, body.id, body.solved)
 
 
 # ---------------------------------------------------------------- frontend (built files)

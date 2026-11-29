@@ -62,15 +62,17 @@ class Engine:
     def __exit__(self, *exc) -> None:
         self.close()
 
-    def analyse(self, board: chess.Board, nodes: int | None = None, multipv: int | None = None) -> list[Line]:
-        """Best lines for the side to move, best first. Empty list if the game is over."""
+    def analyse(self, board: chess.Board, nodes: int | None = None, multipv: int | None = None,
+                cache: bool = True) -> list[Line]:
+        """Best lines for the side to move, best first. Empty list if the game is over.
+        cache=False: neither read nor write the SQLite cache (cheap scans that shouldn't wear the SSD)."""
         s = settings()
         nodes = nodes or s.nodes
         multipv = multipv or s.multipv
         if board.is_game_over():
             return []
         epd = board.epd()
-        if self.conn is not None:
+        if self.conn is not None and cache:
             cached = db.get_eval(self.conn, epd, nodes, multipv)
             if cached is not None:
                 return [Line([chess.Move.from_uci(u) for u in c["pv"]], c["cp"]) for c in cached]
@@ -84,7 +86,7 @@ class Engine:
             lines.append(Line(list(pv), score_to_cp(info["score"].pov(board.turn))))
         lines.sort(key=lambda l: l.cp, reverse=True)
 
-        if self.conn is not None and lines:
+        if self.conn is not None and lines and cache:
             db.put_eval(self.conn, epd, nodes, multipv, [{"pv": [m.uci() for m in l.pv], "cp": l.cp} for l in lines])
         return lines
 

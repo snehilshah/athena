@@ -40,6 +40,7 @@ class Explanation:
     played_best: bool = False
     best_pv: list[str] = field(default_factory=list)        # UCI moves, for drawing/previewing on a board
     refutation_pv: list[str] = field(default_factory=list)
+    answer_reasons: list[str] = field(default_factory=list)  # the reasons that give the better move away
 
     @property
     def loss(self) -> float:
@@ -55,6 +56,8 @@ class Explanation:
             "refutation": self.refutation, "alternatives": self.alternatives,
             "only_move": self.only_move, "found_only_move": self.found_only_move,
             "best_pv": self.best_pv, "refutation_pv": self.refutation_pv,
+            "answer_reasons": self.answer_reasons,
+            "punish_reasons": [r for r in self.reasons if r not in self.answer_reasons],
         }
 
 
@@ -159,11 +162,44 @@ def positional_differences(after_played: chess.Board, after_best: chess.Board, m
     return out
 
 
+def _fork(after: chess.Board, move: chess.Move, me: chess.Color) -> str | None:
+    """The moved piece attacks two targets at once (the king counts): one of them is going to fall."""
+    sq = move.to_square
+    piece = after.piece_at(sq)
+    if piece is None:
+        return None
+    mover = F.piece_value(piece)
+
+    def worth_taking(t: chess.Square) -> bool:
+        victim = after.piece_at(t)
+        if victim is None or victim.color == me or victim.piece_type == chess.KING:
+            return False
+        v = F.piece_value(victim)
+        return v > mover or (v >= 3 and not after.is_attacked_by(not me, t))
+    targets = sorted((t for t in after.attacks(sq) if worth_taking(t)),
+                     key=lambda t: F.piece_value(after.piece_at(t)), reverse=True)
+    if after.is_check() and after.king(not me) in after.attacks(sq):
+        if targets:
+            return (f"It's a fork: the {F.NAMES[piece.piece_type]} gives check and attacks the "
+                    f"{F.describe(after, targets[0])} at the same time, so the {F.describe(after, targets[0]).split(' on ')[0]} falls.")
+        return None
+    if len(targets) >= 2:
+        a, b = (F.describe(after, t) for t in targets[:2])
+        return f"It's a fork: the {F.NAMES[piece.piece_type]} attacks the {a} and the {b}; both can't be saved."
+    return None
+
+
 def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> list[str]:
     """Positive description of a move: captures, checks, threats, development, defence."""
     out: list[str] = []
     after = before.copy(stack=False)
     san = before.san(move)
+    after.push(move)
+    if after.is_checkmate():
+        return [f"{san} is checkmate!"]
+    if fork := _fork(after, move, me):
+        out.append(fork)
+    after = before.copy(stack=False)
     if before.is_castling(move):
         out.append("Castles: the king gets safe and the rook joins the game.")
     elif before.is_capture(move):
@@ -177,7 +213,7 @@ def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> li
         elif gain == 0:
             out.append(f"An even trade ({san}).")
     after.push(move)
-    if after.is_check():
+    if after.is_check() and not fork:
         out.append("Gives check.")
     p = before.piece_at(move.from_square)
     home_rank = 0 if me == chess.WHITE else 7
@@ -187,7 +223,7 @@ def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> li
         out.append("Takes space in the centre.")
     old_threats = {t.move for t in F.threats(before, me)}
     new_threats = [t for t in F.threats(after, me) if t.move not in old_threats]
-    if new_threats:
+    if new_threats and not fork:
         t = new_threats[0]
         out.append(f"Creates a threat: {t.text(after)}.")
     hung_before = dict(F.hanging(before, me))
@@ -348,6 +384,9 @@ def explain(board: chess.Board, move: chess.Move, lines_before: list[Line], line
         reasons.append(f"This was an 'only move' position: {exp.best_san} was the one move that held.")
     if exp.alternatives:
         reasons.append(f"Other good moves: {', '.join(exp.alternatives)}.")
+    answer = ("You had a forced checkmate", "Instead, ", f"{exp.best_san} keeps", "What ", "This was an 'only move'",
+              "Other good moves", "The difference is long-term")
+    exp.answer_reasons = [r for r in reasons if r.startswith(answer)]
     return exp
 
 

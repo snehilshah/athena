@@ -43,6 +43,14 @@ export function inCheck(fen: string): boolean {
   }
 }
 
+export function isCheckmate(fen: string): boolean {
+  try {
+    return new Chess(fen).isCheckmate()
+  } catch {
+    return false
+  }
+}
+
 export function sideToMove(fen: string): 'white' | 'black' {
   return fen.split(' ')[1] === 'b' ? 'black' : 'white'
 }

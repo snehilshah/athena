@@ -166,3 +166,19 @@ def test_recapture_is_not_winning_material():
         b.push_san(m)
     said = " ".join(what_move_does(b, b.parse_san("dxc6"), chess.BLACK))
     assert "Takes back" in said and "nets" not in said
+
+
+def test_fork_and_mate_are_named():
+    from athena.explain import what_move_does
+    b = chess.Board("8/2kN2b1/p2p1pP1/1p1Ppn2/8/2P5/PPK5/5R2 b - - 8 39")
+    assert "fork" in what_move_does(b, b.parse_san("Ne3+"), chess.BLACK)[0]
+    b = chess.Board("4k3/8/8/3r1q2/8/8/8/3NK3 w - - 0 1")
+    assert "fork" in what_move_does(b, b.parse_san("Ne3"), chess.WHITE)[0]
+    b = chess.Board("Rr3k2/5ppp/8/2nN4/8/1pP5/1P4PP/2K5 w - - 6 30")
+    assert what_move_does(b, b.parse_san("Rxb8#"), chess.WHITE) == ["Rxb8# is checkmate!"]
+
+
+def test_lichess_puzzle_colour_and_family_matching():
+    from athena.tactics import _norm
+    assert _norm("Van't Kruijs Opening") == _norm("Vant Kruijs Opening")
+    assert _norm("Queen's Pawn Game") == _norm("Queens_Pawn_Game".replace("_", " "))

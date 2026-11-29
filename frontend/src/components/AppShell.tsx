@@ -34,7 +34,7 @@ export const SECTIONS: { label: string; items: Section[] }[] = [
         blurb: 'Your repertoire as a tree, what players at your rating actually reply, and practice against human-like deviations — learning plans, not memorising lines.' },
       { path: '/endgames', title: 'Endgames', icon: ChessKing,
         blurb: 'Classic positions (Lucena, Philidor, opposition…) played against the tablebase, with drills on the one move that saves or wins.' },
-      { path: '/tactics', title: 'Tactics', icon: Swords, soon: true,
+      { path: '/tactics', title: 'Tactics', icon: Swords,
         blurb: 'Puzzles made from your own mistakes, mixed with Lichess puzzles from the openings you play.' },
     ],
   },

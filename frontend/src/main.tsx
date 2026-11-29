@@ -11,6 +11,7 @@ import { EndgamesPage } from '@/pages/Endgames'
 import { ExplorePage } from '@/pages/Explore'
 import { OpeningsPage } from '@/pages/Openings'
 import { ReviewPage } from '@/pages/Review'
+import { TacticsPage } from '@/pages/Tactics'
 
 const soon = SECTIONS.flatMap((g) => g.items).filter((s) => s.soon)
 
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
       { path: 'explore', element: <ExplorePage /> },
       { path: 'openings', element: <OpeningsPage /> },
       { path: 'endgames', element: <EndgamesPage /> },
+      { path: 'tactics', element: <TacticsPage /> },
       ...soon.map((s) => ({ path: s.path.slice(1), element: <ComingSoon section={s} /> })),
       { path: '*', element: <Navigate to="/review" replace /> },
     ],
