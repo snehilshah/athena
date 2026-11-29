@@ -5,7 +5,7 @@ import { playLine } from '@/chess'
 import { LineChips, type Preview } from '@/components/LineChips'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { MoveMark, markOf } from '@/components/MoveMark'
+import { MoveMark } from '@/components/MoveMark'
 
 const WORD: Record<string, string> = { win: 'a win', draw: 'a draw', loss: 'a loss' }
 
@@ -37,21 +37,12 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
   const afterFen = playLine(grade.fen_before, [grade.uci])[0]?.fen
   const name = <>{who ? `${who} ` : ''}<b className="font-mono">{grade.san}</b></>
 
+  // a kept result speaks through the badge on the board; only extra reasons get words
   if (grade.kept) {
-    const mark = markOf(grade)
+    if (!grade.answer_reasons.length && !actions) return null
     return (
       <div className="space-y-2 text-sm">
-        <div className="flex items-center gap-2">
-          <MoveMark grade={grade} className="size-4" />
-          <span>
-            {mark === 'lost' ? <>Already lost. {name} doesn't change that.</>
-              : mark === 'only' ? <>{name} is the only move that keeps {WORD[grade.before]}!</>
-              : mark === 'fastest' ? <>{name} is the fastest win.</>
-              : grade.before === 'win' ? <>{name} keeps the win, but there's a faster one.</>
-              : <>{name} holds the draw.</>}
-          </span>
-        </div>
-        {grade.answer_reasons.map((r, i) => <p key={i} className="pl-6 text-muted-foreground">{r}</p>)}
+        {grade.answer_reasons.map((r, i) => <p key={i} className="text-muted-foreground">{r}</p>)}
         {actions}
       </div>
     )

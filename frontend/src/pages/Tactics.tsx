@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { api, type Analysis, type MoveExplanation, type Puzzle, type Side, type TacticsMode, type TacticsOverview } from '@/api'
 import { inCheck, isCheckmate, isPromotion, legalDests, playLine, sideToMove, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
+import type { BadgeKind } from '@/components/MoveBadge'
 import { EvalBar } from '@/components/EvalBar'
 import { Spoiler } from '@/components/EndgameVerdict'
 import { LineChips, type Preview } from '@/components/LineChips'
@@ -292,6 +293,9 @@ export function TacticsPage() {
   }, [preview, hint, canAttempt, sandbox, moves, cursor])
 
   const boardFen = pv?.fen ?? (sandbox ? sbFen : fen)
+  const markKind: Record<string, BadgeKind> = { right: 'right', wrong: 'wrong', alt: 'alt', shown: 'shown' }
+  const badge = !pv && !sandbox && current?.last && current.mark && markKind[current.mark]
+    ? { square: current.last.slice(2, 4) as Key, kind: markKind[current.mark] } : null
   const boardLast = pv ? pv.last : sandbox ? sbEntry?.last : current?.last
 
   useEffect(() => {
@@ -387,7 +391,7 @@ export function TacticsPage() {
           </div>
           <div className={cn('min-w-0 flex-1', sandbox && 'board-analysis')}>
             <Board fen={boardFen} orientation={you} lastMove={boardLast ? uciKeys(boardLast) : undefined}
-              shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} />
+              shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} badge={badge} />
           </div>
           {sandbox && (
             <Badge className="pointer-events-none absolute top-2 right-2 z-10 gap-1 bg-[#5f7773] text-white shadow">

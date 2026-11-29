@@ -5,7 +5,9 @@ import type { DrawShape } from '@lichess-org/chessground/draw'
 import { toast } from 'sonner'
 import { api, type GameDetail, type GameSummary, type Job } from '@/api'
 import { inCheck, playLine, uciKeys } from '@/chess'
+import type { Key } from '@lichess-org/chessground/types'
 import { Board } from '@/components/Board'
+import { reviewBadge } from '@/components/MoveBadge'
 import { EvalBar } from '@/components/EvalBar'
 import { Explanation, type Preview } from '@/components/Explanation'
 import { GameList } from '@/components/GameList'
@@ -208,7 +210,8 @@ export function ReviewPage() {
                 <EvalBar whiteWin={whiteWin} label={evalLabel} orientation={orientation} />
                 <div className="min-w-0 flex-1">
                   <Board fen={view.fen} orientation={orientation} lastMove={view.lastMove} shapes={view.shapes}
-                    check={inCheck(view.fen)} />
+                    check={inCheck(view.fen)}
+                    badge={!preview && current && game ? { square: game.moves[ply - 1].uci.slice(2, 4) as Key, kind: reviewBadge(current) } : null} />
                 </div>
               </div>
               <div className="flex items-center gap-1">

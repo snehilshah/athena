@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningWhy, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
+import { judgeBadge } from '@/components/MoveBadge'
 import { RepertoireTable, ScoreText } from '@/components/RepertoireTable'
 import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Button } from '@/components/ui/button'
@@ -223,6 +224,10 @@ export function OpeningsPage() {
       <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
         <div className="w-full max-w-[min(100%,calc(100vh-17rem))]">
           <Board fen={fen} orientation={orientation} lastMove={cursor ? uciKeys(path[cursor - 1]) : undefined}
+            badge={(() => {
+              const g = practice?.graded.find((x) => x.ply === cursor)
+              return g ? { square: path[cursor - 1].slice(2, 4) as Key, kind: judgeBadge(g.exp.judgement) } : null
+            })()}
             shapes={shapes} check={inCheck(fen)} movable={movable} />
         </div>
         <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1">

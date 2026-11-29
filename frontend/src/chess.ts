@@ -51,6 +51,15 @@ export function isCheckmate(fen: string): boolean {
   }
 }
 
+/** Is there a piece on `sq` in this position? */
+export function pieceAt(fen: string, sq: string): boolean {
+  try {
+    return !!new Chess(fen).get(sq as never)
+  } catch {
+    return false
+  }
+}
+
 export function sideToMove(fen: string): 'white' | 'black' {
   return fen.split(' ')[1] === 'b' ? 'black' : 'white'
 }

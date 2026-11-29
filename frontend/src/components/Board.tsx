@@ -3,6 +3,7 @@ import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
+import { BadgeOverlay, type BoardBadge } from '@/components/MoveBadge'
 import '@lichess-org/chessground/assets/chessground.base.css'
 import '@lichess-org/chessground/assets/chessground.cburnett.css'
 
@@ -14,6 +15,9 @@ interface Props {
   check: boolean
   /** Make the board playable: whose pieces can move, their legal targets, and what to do after a move. */
   movable?: { color: 'white' | 'black'; dests: Map<Key, Key[]>; onMove: (orig: Key, dest: Key) => void }
+  /** Verdict badge on a piece (top-right of its square), like chess.com. */
+  badge?: BoardBadge | null
+  badgeTitle?: string
 }
 
 // Arrow colours: the Gruvbox accents (same in both themes so arrows read the same way).
@@ -28,7 +32,7 @@ const BRUSHES = {
 }
 
 /** Lichess's chessground board. Read-only unless `movable` is given. Right-click drag draws your own arrows. */
-export function Board({ fen, orientation, lastMove, shapes, check, movable }: Props) {
+export function Board({ fen, orientation, lastMove, shapes, check, movable, badge, badgeTitle }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const cg = useRef<Api | null>(null)
 
@@ -56,8 +60,9 @@ export function Board({ fen, orientation, lastMove, shapes, check, movable }: Pr
   }, [fen, orientation, lastMove, shapes, check, movable])
 
   return (
-    <div className="aspect-square w-full">
+    <div className="relative aspect-square w-full">
       <div ref={el} className="size-full" />
+      {badge && <BadgeOverlay badge={badge} orientation={orientation} title={badgeTitle} />}
     </div>
   )
 }

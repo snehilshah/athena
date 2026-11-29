@@ -5,11 +5,12 @@ import type { Key } from '@lichess-org/chessground/types'
 import { Bot, CheckCircle2, ChevronLeft, ChevronRight, FlaskConical, Lightbulb, Loader2, RotateCcw, Trophy, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Analysis, type EgGrade, type EgPosition, type EndgameMistake, type Lesson, type Side } from '@/api'
-import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from '@/chess'
+import { inCheck, isPromotion, legalDests, pieceAt, playLine, sideToMove, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { EndgameVerdict, Spoiler } from '@/components/EndgameVerdict'
 import { MarkLegend, MoveMark } from '@/components/MoveMark'
+import { egBadge } from '@/components/MoveBadge'
 import { EngineLines, MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Preview } from '@/components/LineChips'
@@ -382,6 +383,14 @@ export function EndgamesPage() {
     setHint(null)
   }
   const boardFen = pv?.fen ?? (sandbox ? sbFen : fen)
+  // verdict badge on the piece that just moved
+  // your last graded move stays marked through the computer's reply (if the piece is still standing there)
+  const shownEntry = pv ? null : sandbox ? (sbGradeIdx > 0 ? sandbox.entries[sbGradeIdx] : null) : gradeIdx > 0 ? history[gradeIdx] : null
+  const badgeGrade = shownEntry?.grade
+  const badgeSq = shownEntry?.last?.slice(2, 4) as Key | undefined
+  const badge = badgeGrade && badgeSq && pieceAt(boardFen, badgeSq) ? { square: badgeSq, kind: egBadge(badgeGrade) } : null
+  const badgeTitle = badgeGrade && badge?.kind === 'good' && badgeGrade.before === 'win' && badgeGrade.best_san
+    ? `Good, but ${badgeGrade.best_san} wins faster` : undefined
   const boardLast = pv ? pv.last : sandbox ? sbEntry?.last : current?.last
 
   const byCat = useMemo(() => {
@@ -432,7 +441,8 @@ export function EndgamesPage() {
           </div>
           <div className={cn('min-w-0 flex-1', sandbox && 'board-analysis')}>
             <Board fen={boardFen} orientation={drill?.you ?? 'white'} lastMove={boardLast ? uciKeys(boardLast) : undefined}
-              shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} />
+              shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable}
+              badge={badge} badgeTitle={badgeTitle} />
           </div>
           {sandbox && (
             <Badge className="pointer-events-none absolute top-2 right-2 z-10 gap-1 bg-[#5f7773] text-white shadow">
