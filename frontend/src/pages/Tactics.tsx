@@ -337,7 +337,6 @@ export function TacticsPage() {
   const MARK_CLASS: Record<string, string> = { right: 'text-judge-best', wrong: 'text-judge-blunder', alt: 'text-judge-inaccuracy', shown: 'text-primary' }
   const strip = (entries: { fen: string; last?: string; mark?: string }[], at: number, jump: (i: number) => void) => (
     <MoveStrip>
-      {entries.length <= 1 && <span className="font-sans text-xs text-muted-foreground">Moves appear here.</span>}
       {entries.map((h, i) => {
         if (i === 0 || !h.last) return null
         const st = playLine(entries[i - 1].fen, [h.last])[0]

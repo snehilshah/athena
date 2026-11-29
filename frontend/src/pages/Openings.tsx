@@ -303,7 +303,6 @@ export function OpeningsPage() {
               <PanelBody>
                 {guide && <Guide onClose={hideGuide} />}
                 <BestMove why={why} yours={!!node?.your_turn} onPlay={play} />
-                <div className="text-xs text-muted-foreground">All moves here · click one to follow it</div>
                 {node ? <RepertoireTable node={node} onPlay={play} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
                 {node && (
                   <p className="text-xs text-muted-foreground">
@@ -336,7 +335,6 @@ export function OpeningsPage() {
                       </span>
                     </div>
                     <MoveStrip rows={2}>
-                      {practice.graded.length === 0 && <span className="font-sans text-xs text-muted-foreground">Make your move on the board.</span>}
                       {practice.graded.map((g, i) => (
                         <span key={i} className="shrink-0 rounded px-1" style={{ color: JUDGEMENT[g.exp.judgement].color }}
                           ref={i === practice.graded.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>

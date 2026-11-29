@@ -32,7 +32,7 @@ export function WinGraph({ curve, moves, ply, perspective, onSelect }: Props) {
       <div className="mb-1.5 flex justify-between text-xs">
         <span className="font-medium">Your winning chances</span>
         <span className="text-muted-foreground">
-          {hm ? `${hm.label}${hm.san} · ${val(hover!).toFixed(0)}%` : 'click to jump · dots = your errors'}
+          {hm ? `${hm.label}${hm.san} · ${val(hover!).toFixed(0)}%` : ''}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-24 w-full cursor-pointer"

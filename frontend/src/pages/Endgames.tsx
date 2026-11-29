@@ -357,7 +357,6 @@ export function EndgamesPage() {
   // the move strip under the board (drill or analysis); green = kept the result, red = lost it
   const strip = (entries: Entry[], at: number, jump: (i: number) => void) => (
     <MoveStrip>
-      {entries.length <= 1 && <span className="font-sans text-xs text-muted-foreground">Your moves appear here.</span>}
       {entries.map((h, i) => {
         if (i === 0 || !h.last) return null
         const st = playLine(entries[i - 1].fen, [h.last])[0]
@@ -554,10 +553,8 @@ export function EndgamesPage() {
                         <Trophy className="size-4 text-judge-best" /> Solved. The perfect defender couldn't stop you.
                       </div>
                     )}
-                    {grade && drill ? (
+                    {grade && drill && (
                       <EndgameVerdict grade={grade} opponent={SIDE_NAME(other(drill.you))} preview={preview} onPreview={setPreview} />
-                    ) : drill && (
-                      <p className="text-sm text-muted-foreground">The computer plays perfectly. Your move.</p>
                     )}
                     {drill && <div className="border-t pt-2"><MarkLegend /></div>}
                   </>

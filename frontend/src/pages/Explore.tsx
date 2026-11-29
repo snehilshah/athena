@@ -253,7 +253,6 @@ export function ExplorePage() {
         <PanelSection>
           <div className="mb-1 text-xs font-medium text-muted-foreground">Your line</div>
           <MoveStrip rows={3}>
-            {steps.length === 0 && <span className="font-sans text-xs text-muted-foreground">Drag a piece to make a move.</span>}
             {steps.map((s, i) => (
               <button key={i} onClick={() => { setPreview(null); setCursor(i + 1) }}
                 ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}

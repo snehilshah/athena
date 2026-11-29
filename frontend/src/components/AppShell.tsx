@@ -1,5 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BookOpen, Bot, ChessKing, FlaskConical, Microscope, Moon, Sun, Swords } from 'lucide-react'
+import { BookOpen, Bot, ChessKing, FlaskConical, Microscope, Moon, Palette, Sun, Swords } from 'lucide-react'
+import { useState } from 'react'
+import { BoardSettings } from '@/components/BoardSettings'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -49,6 +51,7 @@ const ALL = SECTIONS.flatMap((g) => g.items)
 function AppSidebar() {
   const { dark, toggle } = useTheme()
   const { pathname } = useLocation()
+  const [boardOpen, setBoardOpen] = useState(false)
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -91,6 +94,12 @@ function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => setBoardOpen(true)} tooltip="Board">
+              <Palette />
+              <span>Board</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
             <SidebarMenuButton onClick={toggle} tooltip={dark ? 'Light theme' : 'Dark theme'}>
               {dark ? <Sun /> : <Moon />}
               <span>{dark ? 'Light theme' : 'Dark theme'}</span>
@@ -99,6 +108,7 @@ function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
+      <BoardSettings open={boardOpen} onOpenChange={setBoardOpen} />
     </Sidebar>
   )
 }

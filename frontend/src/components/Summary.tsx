@@ -30,7 +30,7 @@ export function Summary({ game, review, onSelect }: Props) {
       {review.opening && (
         <div>
           <div className="font-medium">{review.opening} <span className="text-muted-foreground">({review.eco})</span></div>
-          <div className="text-xs text-muted-foreground">Named opening theory ends around move {Math.ceil(review.left_book_ply / 2)}.</div>
+          <div className="text-xs text-muted-foreground">Known moves until move {Math.ceil(review.left_book_ply / 2)}</div>
         </div>
       )}
 
@@ -77,7 +77,6 @@ export function Summary({ game, review, onSelect }: Props) {
             ))}
           </TableBody>
         </Table>
-        <p className="mt-1 text-xs text-muted-foreground">Phase columns: average winning chance given away per move (lower is better).</p>
       </div>
     </div>
   )

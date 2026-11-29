@@ -171,9 +171,28 @@
   background-repeat: repeat !important;
 }
 cg-board square.last-move { background-color: var(--board-highlight); }
-/* analysis boards get a cool slate tint (like chess.com's analysis board) so you always know you're off the drill */
+
+/* Board colours (picked in Board settings). Each has a light-theme and a slightly dimmer dark-theme version. */
+html[data-board='aqua'] { --board-light: #f2e5bc; --board-dark: #6f9a92; --board-highlight: rgba(215, 153, 33, 0.42); }
+html.dark[data-board='aqua'] { --board-light: #d9c9a3; --board-dark: #5b8079; }
+html[data-board='olive'] { --board-light: #ebdbb2; --board-dark: #8f9a5b; --board-highlight: rgba(215, 153, 33, 0.42); }
+html.dark[data-board='olive'] { --board-light: #d4be98; --board-dark: #75804a; }
+html[data-board='slate'] { --board-light: #e5ddcb; --board-dark: #7c8a99; --board-highlight: rgba(215, 153, 33, 0.42); }
+html.dark[data-board='slate'] { --board-light: #cfc6b2; --board-dark: #66727f; }
+
+/* Soft brushed strokes on the dark squares, like a painted board. The mask keeps them off the light squares. */
+html[data-board-texture] .cg-wrap cg-board::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.15;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' preserveAspectRatio='none'%3E%3Cfilter id='f' filterUnits='userSpaceOnUse' x='-200' y='-200' width='800' height='800'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.04' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 14 0 0 0 -7.2'/%3E%3C/filter%3E%3Cg transform='rotate(-24 200 200)'%3E%3Crect x='-200' y='-200' width='800' height='800' filter='url(%23f)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100%;
+  -webkit-mask: conic-gradient(#000 90deg, transparent 90deg 180deg, #000 180deg 270deg, transparent 270deg) 0 0 / 25% 25%;
+  mask: conic-gradient(#000 90deg, transparent 90deg 180deg, #000 180deg 270deg, transparent 270deg) 0 0 / 25% 25%;
+}
+
+/* analysis boards get a different tint so you always know you're off the drill (slate-teal; mauve when the board is already cool) */
 .board-analysis { --board-light: #c9d3c6; --board-dark: #6f8a86; --board-highlight: rgba(125, 174, 163, 0.5); }
 .dark .board-analysis { --board-light: #b9c4b5; --board-dark: #5f7773; --board-highlight: rgba(125, 174, 163, 0.5); }
+html[data-board='aqua'] .board-analysis, html[data-board='slate'] .board-analysis { --board-light: #e6d6cf; --board-dark: #9c7f8a; --board-highlight: rgba(177, 98, 134, 0.35); }
+html.dark[data-board='aqua'] .board-analysis, html.dark[data-board='slate'] .board-analysis { --board-light: #cdbdb6; --board-dark: #806670; }
 /* legal-move hints (chessground's theme file normally provides these): a dot on empty squares, a ring on captures */
 cg-board square.selected { background-color: var(--board-highlight); }
 cg-board square.move-dest { background: radial-gradient(rgba(40, 40, 20, 0.38) 19%, rgba(0, 0, 0, 0) 20%); }
@@ -188,6 +207,8 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(234,
 .orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(even) { color: var(--board-light); }
 .orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(even),
 .orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(odd) { color: var(--board-dark); }
+
+.board-preview coords { display: none !important; }
 
 /* verdict badge on the moved piece: pops in */
 @keyframes badge-pop { from { transform: translate(-50%, -50%) scale(0.3); opacity: 0 } to { transform: translate(-50%, -50%) scale(1); opacity: 1 } }
