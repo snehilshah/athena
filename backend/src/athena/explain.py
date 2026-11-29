@@ -180,12 +180,11 @@ def _fork(after: chess.Board, move: chess.Move, me: chess.Color) -> str | None:
                      key=lambda t: F.piece_value(after.piece_at(t)), reverse=True)
     if after.is_check() and after.king(not me) in after.attacks(sq):
         if targets:
-            return (f"It's a fork: the {F.NAMES[piece.piece_type]} gives check and attacks the "
-                    f"{F.describe(after, targets[0])} at the same time, so the {F.describe(after, targets[0]).split(' on ')[0]} falls.")
+            return f"Fork: the {F.NAMES[piece.piece_type]} gives check and attacks the {F.describe(after, targets[0])}."
         return None
     if len(targets) >= 2:
         a, b = (F.describe(after, t) for t in targets[:2])
-        return f"It's a fork: the {F.NAMES[piece.piece_type]} attacks the {a} and the {b}; both can't be saved."
+        return f"Fork: the {F.NAMES[piece.piece_type]} attacks the {a} and the {b} at once."
     return None
 
 
@@ -201,7 +200,7 @@ def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> li
         out.append(fork)
     after = before.copy(stack=False)
     if before.is_castling(move):
-        out.append("Castles: the king gets safe and the rook joins the game.")
+        out.append("Castles: king safe, rook into play.")
     elif before.is_capture(move):
         gain = F.see(before, move)
         behind = -F.material_balance(before, me)  # > 0: the opponent just took something
@@ -209,30 +208,41 @@ def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> li
             even = "material is level again" if gain == behind else "it wins back material"
             out.append(f"Takes back ({san}): {even}.")
         elif gain > 0:
-            out.append(f"Wins material: {san} nets {F.material_words(gain)}.")
+            out.append(f"Wins {F.material_words(gain)}.")
         elif gain == 0:
-            out.append(f"An even trade ({san}).")
+            out.append("Trades evenly.")
     after.push(move)
     if after.is_check() and not fork:
         out.append("Gives check.")
     p = before.piece_at(move.from_square)
     home_rank = 0 if me == chess.WHITE else 7
     if p and p.piece_type in (chess.KNIGHT, chess.BISHOP) and chess.square_rank(move.from_square) == home_rank:
-        out.append("Develops a piece.")
+        out.append("Brings a new piece into play.")
     if p and p.piece_type == chess.PAWN and move.to_square in (chess.D4, chess.E4, chess.D5, chess.E5):
-        out.append("Takes space in the centre.")
+        out.append("Grabs the centre.")
     old_threats = {t.move for t in F.threats(before, me)}
     new_threats = [t for t in F.threats(after, me) if t.move not in old_threats]
     if new_threats and not fork:
         t = new_threats[0]
-        out.append(f"Creates a threat: {t.text(after)}.")
+        out.append(f"Threatens {t.text(after)}.")
     hung_before = dict(F.hanging(before, me))
     hung_after = dict(F.hanging(after, me))
     saved = [s for s in hung_before if s not in hung_after and s != move.from_square]
     if move.from_square in hung_before and move.to_square not in hung_after:
-        out.append(f"Moves the attacked {F.NAMES[p.piece_type]} to safety.")
+        out.append(f"Saves the attacked {F.NAMES[p.piece_type]}.")
     elif saved:
         out.append(f"Defends your {F.describe(before, saved[0])}.")
+    # opening ideas, in plain words
+    rank = 0 if me == chess.WHITE else 7
+    f_sq, g_sq = chess.square(5, rank), chess.square(6, rank)
+    if (after.has_kingside_castling_rights(me) and not before.is_castling(move)
+            and move.from_square in (f_sq, g_sq) and not after.piece_at(f_sq) and not after.piece_at(g_sq)):
+        out.append("Clears the way to castle.")
+    if p and p.piece_type == chess.PAWN and not before.is_capture(move):
+        hit = [sq for sq in after.attacks(move.to_square)
+               if (q := after.piece_at(sq)) and q.color != me and sq in (chess.D4, chess.E4, chess.D5, chess.E5)]
+        if hit and not new_threats and "Grabs the centre." not in out:
+            out.append(f"Attacks the {F.describe(after, hit[0])}.")
     return out
 
 

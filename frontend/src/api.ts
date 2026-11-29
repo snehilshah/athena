@@ -121,6 +121,12 @@ export interface OpeningMove {
   tags: string[]
 }
 
+export interface OpeningWhy {
+  best: { san: string; uci: string; why: string[] } | null
+  usual: { san: string; uci: string; loss: number; why: string[] } | null
+}
+export interface MyOpening { color: Side; name: string; games: number; score: number; moves: string[] }
+
 export interface OpeningNode {
   fen: string
   turn: Side
@@ -194,6 +200,9 @@ export const api = {
   game: (id: string) => call<GameDetail>(`/api/games/${encodeURIComponent(id)}`),
   startReview: (id: string) => call<Job>(`/api/games/${encodeURIComponent(id)}/review`, { method: 'POST' }),
   job: (id: string) => call<Job>(`/api/jobs/${id}`),
+  openingWhy: (moves: string[], usual: string | null, signal?: AbortSignal) => call<OpeningWhy>(
+    '/api/openings/why', { method: 'POST', body: JSON.stringify({ moves, usual }), signal }),
+  myOpenings: () => call<MyOpening[]>('/api/openings/mine'),
   openingNode: (color: Side, moves: string[], signal?: AbortSignal) =>
     call<OpeningNode>('/api/openings/node', { method: 'POST', body: JSON.stringify({ color, moves }), signal }),
   maia: (moves: string[], rating: number) =>

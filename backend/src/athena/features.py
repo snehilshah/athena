@@ -114,7 +114,7 @@ class Threat:
         if self.mate:
             return f"{self.san} (checkmate)"
         target = describe(board_for_names, self.move.to_square)
-        return f"{self.san} winning {material_words(self.gain)} ({target})"
+        return f"to take the {target} ({self.san})"
 
 
 def threats(board: chess.Board, by: chess.Color) -> list[Threat]:

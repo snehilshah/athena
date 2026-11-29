@@ -2,28 +2,29 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Key } from '@lichess-org/chessground/types'
 import type { DrawShape } from '@lichess-org/chessground/draw'
-import { ChevronLeft, FlipVertical2, History, Lightbulb, Loader2, Play, RotateCcw, Square, Undo2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CircleX, FlipVertical2, Loader2, Play, RotateCcw, Square, Undo2, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type MoveExplanation, type OpeningNode, type Side } from '@/api'
+import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningWhy, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
-import { Explanation } from '@/components/Explanation'
-import { RepertoireTable } from '@/components/RepertoireTable'
-import { MoveStrip } from '@/components/SidePanel'
-import { Badge } from '@/components/ui/badge'
+import { RepertoireTable, ScoreText } from '@/components/RepertoireTable'
+import { MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { JUDGEMENT } from '@/judgement'
-import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
+import { cn, replaceQuery } from '@/lib/utils'
 
 interface Graded { ply: number; san: string; label: string; exp: MoveExplanation }
 interface Practice { startLen: number; rating: number; graded: Graded[]; done: boolean; ackPly?: number }
 
-const PRACTICE_MOVES = 10 // your moves per practice run
+const PRACTICE_MOVES = 10
 const RATINGS = [1100, 1300, 1500]
+const OFTEN = 10 // openings with fewer games go under "Less often"
+const GUIDE_KEY = 'athena.openings.guide.hidden'
 
 /** Pick a reply the way a human at that rating would: weighted by Maia's probabilities (ignores <3% moves). */
 function sample(moves: { uci: string; p: number }[]): string | null {
@@ -38,67 +39,98 @@ function sample(moves: { uci: string; p: number }[]): string | null {
   return list[0]?.uci ?? null
 }
 
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
 /**
- * Openings: your repertoire built from your games (what you play, how you score, what masters and the engine say),
- * plus practice against a human-like opponent (Maia) that throws realistic deviations at you.
+ * Openings: pick one of your openings, follow your games move by move, practise from any position.
  * URL: /openings?color=black&moves=e2e4,c7c6
  */
 export function OpeningsPage() {
   const [params] = useSearchParams()
+  const [mine, setMine] = useState<MyOpening[]>([])
   const [color, setColor] = useState<Side>(() => (params.get('color') === 'black' ? 'black' : 'white'))
   const [path, setPath] = useState<string[]>(() => (params.get('moves') ?? '').split(',').filter(Boolean))
   const [node, setNode] = useState<OpeningNode | null>(null)
   const [loading, setLoading] = useState(false)
-  const [tab, setTab] = useState('repertoire')
+  const [tab, setTab] = useState('moves')
   const [orientation, setOrientation] = useState<Side>(color)
   const [rating, setRating] = useState(1100)
   const [practice, setPractice] = useState<Practice | null>(null)
   const [thinking, setThinking] = useState(false)
   const [grading, setGrading] = useState(false)
-  const [syncing, setSyncing] = useState(false)
+  const [guide, setGuide] = useState(() => localStorage.getItem(GUIDE_KEY) !== '1')
 
+  useEffect(() => { api.myOpenings().then(setMine).catch((e) => toast.error(e.message)) }, [])
+
+  // ← / → step through the line without losing it: `view` is how many moves are shown (null = all)
+  const [view, setView] = useState<number | null>(null)
+  const cursor = view === null ? path.length : Math.min(view, path.length)
+  const atEnd = cursor === path.length
+  const shown = useMemo(() => path.slice(0, cursor), [path, cursor])
   const steps = useMemo(() => playLine(START_FEN, path), [path])
-  const fen = path.length ? steps[path.length - 1]?.fen ?? START_FEN : START_FEN
-
-  useScreen({ page: 'openings', title: `My ${color} repertoire${node?.opening ? `: ${node.opening.name}` : ''}`, fen,
-    moves: path, you: color, notes: node?.insights.slice(0, 4) ?? [], spoiler_free: !!practice })
+  const fen = cursor ? steps[cursor - 1]?.fen ?? START_FEN : START_FEN
   const turn = sideToMove(fen)
+  // the opening from the list you're in (deepest entry that the current line starts with)
+  const current = useMemo(() => mine.filter((o) => o.color === color && same(shown.slice(0, o.moves.length), o.moves))
+    .sort((a, b) => b.moves.length - a.moves.length)[0] ?? null, [mine, color, shown])
 
-  useEffect(() => {
-    replaceQuery({ color, ...(path.length ? { moves: path.join(',') } : {}) })
-  }, [color, path])
+  useScreen({ page: 'openings', title: `My ${color} openings${node?.opening ? `: ${node.opening.name}` : ''}`, fen,
+    moves: shown, you: color, notes: node?.insights ?? [], spoiler_free: !!practice && !practice.done })
 
-  useEffect(() => setOrientation(color), [color])
+  useEffect(() => { replaceQuery({ color, ...(shown.length ? { moves: shown.join(',') } : {}) }) }, [color, shown])
 
-  // load repertoire data for the position (not during practice: no need to fetch on every move)
+  const choose = (c: Side, moves: string[]) => {
+    if (practice && !practice.done) return
+    setPractice(null)
+    setColor(c)
+    setOrientation(c)
+    setPath(moves)
+    setView(null)
+    setTab('moves')
+  }
+
+  // repertoire data for the position (not during practice)
   useEffect(() => {
     if (practice && !practice.done) return
     const ctl = new AbortController()
     const t = setTimeout(() => {
       setLoading(true)
-      api.openingNode(color, path, ctl.signal)
+      api.openingNode(color, shown, ctl.signal)
         .then(setNode)
         .catch((e) => { if (e.name !== 'AbortError') toast.error(e.message) })
         .finally(() => setLoading(false))
     }, 200)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [color, path, practice])
+  }, [color, shown, practice])
 
-  const play = useCallback((uci: string) => setPath((p) => [...p, uci]), [])
+  // play a move at the shown position: follows the line if it's the next move, else branches off
+  // why the best move is best (and what's wrong with your usual one), once the position's data is in
+  const [why, setWhy] = useState<OpeningWhy | null>(null)
+  useEffect(() => {
+    setWhy(null)
+    if (!node || node.fen !== fen || (practice && !practice.done)) return
+    const usual = node.your_turn ? node.moves.find((m) => m.tags.includes('you usually play'))?.uci ?? null : null
+    const ctl = new AbortController()
+    api.openingWhy(shown, usual, ctl.signal).then(setWhy).catch(() => {})
+    return () => ctl.abort()
+  }, [node, fen, shown, practice])
 
-  // ---- practice: grade your moves, let Maia answer
+  const play = useCallback((uci: string) => {
+    setPath((p) => (p[cursor] === uci ? p : [...p.slice(0, cursor), uci]))
+    setView(cursor + 1 >= path.length && path[cursor] !== uci ? null : cursor + 1)
+  }, [cursor, path])
+
+  // ---- practice: grade your moves, a human-like opponent (Maia) answers
   const yourTurn = turn === color
   const inPractice = !!practice && !practice.done
 
   const onMove = useCallback(async (from: Key, to: Key) => {
     const uci = `${from}${to}${isPromotion(fen, from, to) ? 'q' : ''}`
-    if (!inPractice) {
-      play(uci)
-      return
-    }
+    if (!inPractice) { play(uci); return }
     const before = fen
     const plyIndex = path.length
     setPath((p) => [...p, uci])
+    setView(null)
     setGrading(true)
     try {
       const exp = await api.explain(before, uci)
@@ -136,206 +168,309 @@ export function OpeningsPage() {
     return () => { cancelled = true; clearTimeout(t); setThinking(false) }
   }, [inPractice, yourTurn, grading, waitingForChoice, path, practice])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('textarea, input, [role="dialog"]')) return
+      if (e.key === 'ArrowLeft') setView(Math.max(0, cursor - 1))
+      else if (e.key === 'ArrowRight') setView(cursor + 1 >= path.length ? null : cursor + 1)
+      else if (e.key === 'Home') setView(0)
+      else if (e.key === 'End') setView(null)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cursor, path.length])
+
   const startPractice = () => {
-    setPractice({ startLen: path.length, rating, graded: [], done: false })
+    setPath(shown)
+    setView(null)
+    setPractice({ startLen: cursor, rating, graded: [], done: false })
     setTab('practice')
   }
   const retry = () => {
     if (!practice || !last) return
     setPath((p) => p.slice(0, last.ply - 1))
+    setView(null)
     setPractice({ ...practice, graded: practice.graded.slice(0, -1) })
   }
+  const stop = () => { setPractice(null); setTab('moves') }
 
   const dests = useMemo(() => legalDests(fen), [fen])
-  const canMove = !inPractice || (yourTurn && !grading && !thinking && !waitingForChoice)
-  const movable = useMemo(
-    () => (canMove ? { color: inPractice ? color : turn, dests, onMove } : undefined),
-    [canMove, inPractice, color, turn, dests, onMove],
-  )
+  const canMove = !inPractice || (atEnd && yourTurn && !grading && !thinking && !waitingForChoice)
+  const movable = useMemo(() => (canMove ? { color: inPractice ? color : turn, dests, onMove } : undefined),
+    [canMove, inPractice, color, turn, dests, onMove])
 
+  // arrows: green = engine's best, grey = your usual move
   const shapes: DrawShape[] = useMemo(() => {
     if (inPractice || !node || node.fen !== fen) return []
     const usual = node.moves.find((m) => m.tags.includes('you usually play'))
     const best = node.moves.find((m) => m.engine?.rank === 1)
     const out: DrawShape[] = []
-    if (best) { const [o, d] = uciKeys(best.uci); out.push({ orig: o, dest: d, brush: 'paleBlue' }) }
+    if (best) { const [o, d] = uciKeys(best.uci); out.push({ orig: o, dest: d, brush: 'green' }) }
     if (usual && usual.uci !== best?.uci) { const [o, d] = uciKeys(usual.uci); out.push({ orig: o, dest: d, brush: 'paleGrey', modifiers: { lineWidth: 8 } }) }
     return out
   }, [inPractice, node, fen])
 
-  const summary = practice?.graded.reduce<Record<string, number>>((acc, g) => {
-    acc[g.exp.judgement] = (acc[g.exp.judgement] ?? 0) + 1
-    return acc
-  }, {})
+  const hideGuide = () => { setGuide(false); localStorage.setItem(GUIDE_KEY, '1') }
+  const title = node?.opening?.name ?? (cursor ? 'Unnamed position' : 'Starting position')
 
   return (
-    <div className="flex min-h-0 flex-1 gap-4 p-4">
-      {/* board column */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
-        <div className="w-full max-w-[min(100%,calc(100vh-11rem))]">
-          <Board fen={fen} orientation={orientation} lastMove={path.length ? uciKeys(path[path.length - 1]) : undefined}
+    <div className="flex min-h-0 flex-1">
+      <OpeningList mine={mine} color={color} current={current} onChoose={choose} locked={inPractice} />
+
+      {/* board */}
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
+        <div className="w-full max-w-[min(100%,calc(100vh-17rem))]">
+          <Board fen={fen} orientation={orientation} lastMove={cursor ? uciKeys(path[cursor - 1]) : undefined}
             shapes={shapes} check={inCheck(fen)} movable={movable} />
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" disabled={inPractice || !path.length} onClick={() => setPath((p) => p.slice(0, -1))}><ChevronLeft /> Back</Button>
-          <Button variant="outline" size="sm" disabled={inPractice} onClick={() => setPath([])}><RotateCcw /> Start</Button>
-          <Button variant="outline" size="icon" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip"><FlipVertical2 /></Button>
+        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1">
+          <Button variant="outline" size="icon-sm" title="Back (←)" disabled={cursor === 0} onClick={() => setView(cursor - 1)}><ChevronLeft /></Button>
+          <Button variant="outline" size="icon-sm" title="Forward (→)" disabled={atEnd} onClick={() => setView(cursor + 1 >= path.length ? null : cursor + 1)}><ChevronRight /></Button>
+          <Button variant="outline" size="sm" disabled={inPractice} onClick={() => { setPath(current?.moves ?? []); setView(null) }}
+            title={current ? `Back to the start of the ${current.name}` : 'Back to the first move'}>
+            <RotateCcw /> Restart
+          </Button>
+          <span className="ml-2 text-xs text-muted-foreground">
+            <span className="text-judge-best">Green arrow</span>: best move · <span className="text-foreground/70">grey</span>: your usual move
+          </span>
+          <Button variant="outline" size="icon-sm" className="ml-auto" title="Flip the board"
+            onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}><FlipVertical2 /></Button>
         </div>
-      </div>
-
-      {/* side panel */}
-      <div className="flex w-[30rem] shrink-0 flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Repertoire as</span>
-          <ToggleGroup value={[color]} onValueChange={(v) => { if (v[0] && !inPractice) { setColor(v[0] as Side); setPath([]) } }}
-            variant="outline" size="sm">
-            <ToggleGroupItem value="white">White</ToggleGroupItem>
-            <ToggleGroupItem value="black">Black</ToggleGroupItem>
-          </ToggleGroup>
-          {loading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        </div>
-
-        {/* line from the start */}
-        <div className="shrink-0">
-          <MoveStrip rows={3} className="bg-card">
-            <button className="shrink-0 rounded px-1 text-xs text-muted-foreground hover:bg-accent" disabled={inPractice} onClick={() => setPath([])}>start</button>
+        <div className="w-full max-w-[min(100%,calc(100vh-17rem))]">
+          <MoveStrip>
+            <button className="shrink-0 rounded px-1 font-sans text-xs text-muted-foreground hover:bg-accent" onClick={() => setView(0)}>start</button>
             {steps.map((s, i) => (
-              <button key={i} disabled={inPractice} onClick={() => setPath((p) => p.slice(0, i + 1))}
-                ref={i === steps.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-                className={cn('shrink-0 rounded px-1 hover:bg-accent', i === steps.length - 1 && 'bg-primary/20 font-semibold')}>
+              <button key={i} onClick={() => setView(i + 1 >= path.length ? null : i + 1)}
+                ref={i === cursor - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                className={cn('shrink-0 rounded px-1 hover:bg-accent', i === cursor - 1 && 'bg-primary/20 font-semibold', i >= cursor && 'opacity-50')}>
                 {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
               </button>
             ))}
           </MoveStrip>
         </div>
+      </div>
 
-        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="w-full">
-            <TabsTrigger value="repertoire">Your repertoire</TabsTrigger>
-            <TabsTrigger value="practice">Practice</TabsTrigger>
-          </TabsList>
+      {/* side panel */}
+      <div className="flex min-h-0 shrink-0 p-4 pl-0">
+        <SidePanel>
+          <PanelSection className="h-[4.25rem]">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-medium" title={title}>{title}</span>
+              {loading && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+              <Button variant="ghost" size="icon-xs" title="How this page works" onClick={() => setGuide((g) => !g)}><CircleHelp /></Button>
+            </div>
+            <div className="mt-1 truncate text-xs text-muted-foreground">
+              You play <b className="text-foreground">{color}</b> · {node?.your_turn === false ? 'their move' : 'your move'}
+            </div>
+          </PanelSection>
 
-          <TabsContent value="repertoire" className="min-h-0 flex-1">
-            <ScrollArea className="h-full rounded-lg border bg-card">
-              {node ? (
-                <div className="space-y-3 p-3">
-                  <div>
-                    <div className="font-medium">{node.opening ? node.opening.name : path.length ? 'Unnamed position' : 'Starting position'}
-                      {node.opening && <span className="ml-1 text-xs text-muted-foreground">{node.opening.eco}</span>}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {node.reached ? <>You reached this in <b className="text-foreground">{node.reached.games}</b> of your {node.total_games} games and scored <b className="text-foreground">{node.reached.score}%</b>.</>
-                        : <>You haven't reached this position in your games.</>}
-                      {node.eval && <> Engine: <span className="font-mono">{node.eval}</span>.</>}
-                    </div>
-                  </div>
+          <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="flex min-h-0 flex-1 flex-col gap-0">
+            <PanelSection className="py-1.5">
+              <TabsList className="w-full">
+                <TabsTrigger value="moves" disabled={inPractice}>Moves</TabsTrigger>
+                <TabsTrigger value="practice">Practice</TabsTrigger>
+              </TabsList>
+            </PanelSection>
 
-                  {node.insights.map((t, i) => (
-                    <div key={i} className="flex gap-2 rounded-md bg-primary/10 p-2.5 text-sm leading-relaxed">
-                      <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" /> <span>{t}</span>
-                    </div>
-                  ))}
-
-                  <div className="text-xs font-medium text-muted-foreground">
-                    {node.your_turn ? 'Your options here' : "Your opponent's options here"} — click a move to follow it
-                  </div>
-                  <RepertoireTable node={node} onPlay={play} />
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Blue arrow = engine's choice, grey = what you usually play. Masters = over-the-board games of 2200+
-                    players. {!node.band_available && 'To also see what players at your rating play, add a free Lichess token (ask me how).'}
+            <TabsContent value="moves" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                {guide && <Guide onClose={hideGuide} />}
+                <BestMove why={why} yours={!!node?.your_turn} onPlay={play} />
+                <div className="text-xs text-muted-foreground">All moves here · click one to follow it</div>
+                {node ? <RepertoireTable node={node} onPlay={play} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
+                {node && (
+                  <p className="text-xs text-muted-foreground">
+                    {node.reached ? <>You reached this in {node.reached.games} games · score <ScoreText score={node.reached.score} /></>
+                      : 'You haven\'t reached this in your games.'}
                   </p>
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={startPractice}><Play /> Practice from here</Button>
-                    <Button size="sm" variant="outline" disabled={syncing}
-                      title="Import older chess.com games so the repertoire covers more of your history"
-                      onClick={async () => {
-                        setSyncing(true)
-                        try {
-                          const r = await api.syncMonths(36)
-                          toast.success(r.added ? `${r.added} older game(s) imported` : 'All games already imported')
-                          setPath((p) => [...p])
-                        } finally { setSyncing(false) }
-                      }}>
-                      <History /> Import 3 years of games
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className="p-4 text-sm text-muted-foreground">Loading…</p>
-              )}
-            </ScrollArea>
-          </TabsContent>
+                )}
+              </PanelBody>
+            </TabsContent>
 
-          <TabsContent value="practice" className="flex min-h-0 flex-1 flex-col gap-3">
+            <TabsContent value="practice" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                {!practice ? (
+                  <div className="space-y-3 text-sm">
+                    <p>Play from this position. The opponent moves like a real player. Each of your moves gets graded.</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Opponent rating</span>
+                      <ToggleGroup value={[String(rating)]} onValueChange={(v) => v[0] && setRating(Number(v[0]))} variant="outline" size="sm">
+                        {RATINGS.map((r) => <ToggleGroupItem key={r} value={String(r)}>{r}</ToggleGroupItem>)}
+                      </ToggleGroup>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="font-medium">Move {Math.min(practice.graded.length + (practice.done ? 0 : 1), PRACTICE_MOVES)} of {PRACTICE_MOVES}</span>
+                      {(thinking || grading) && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        {practice.done ? 'Finished' : waitingForChoice ? 'Retry?' : yourTurn ? 'Your move' : 'Opponent…'}
+                      </span>
+                    </div>
+                    <MoveStrip rows={2}>
+                      {practice.graded.length === 0 && <span className="font-sans text-xs text-muted-foreground">Make your move on the board.</span>}
+                      {practice.graded.map((g, i) => (
+                        <span key={i} className="shrink-0 rounded px-1" style={{ color: JUDGEMENT[g.exp.judgement].color }}
+                          ref={i === practice.graded.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
+                          {g.label}{g.san}
+                        </span>
+                      ))}
+                    </MoveStrip>
+                    {last && <PracticeVerdict g={last} />}
+                    {practice.done && <PracticeSummary graded={practice.graded} />}
+                  </>
+                )}
+              </PanelBody>
+            </TabsContent>
+          </Tabs>
+
+          <PanelFooter className="flex-nowrap">
             {!practice ? (
-              <div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
-                <p>
-                  You play <b>{color}</b> from the position on the board. Your opponent is <b>Maia</b>, an engine trained
-                  to move like a human of the chosen rating, so you face the deviations real opponents play, not just
-                  the main line. Each of your moves is graded: anything within 5% of the best move counts as good.
-                </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Opponent rating</span>
-                  <ToggleGroup value={[String(rating)]} onValueChange={(v) => v[0] && setRating(Number(v[0]))} variant="outline" size="sm">
-                    {RATINGS.map((r) => <ToggleGroupItem key={r} value={String(r)}>{r}</ToggleGroupItem>)}
-                  </ToggleGroup>
-                </div>
-                <Button onClick={startPractice}><Play /> Start practice ({PRACTICE_MOVES} moves)</Button>
-              </div>
+              <Button size="sm" onClick={startPractice}><Play /> Practise from here</Button>
+            ) : practice.done ? (
+              <Button size="sm" onClick={() => { setPath((p) => p.slice(0, practice.startLen)); setView(null); setPractice({ ...practice, graded: [], done: false }) }}>
+                <RotateCcw /> Again
+              </Button>
             ) : (
               <>
-                <div className="shrink-0 space-y-2 rounded-lg border bg-card p-3">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="font-medium">vs Maia {practice.rating}</span>
-                    <span className="text-muted-foreground">· {practice.graded.length}/{PRACTICE_MOVES} moves</span>
-                    {(thinking || grading) && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {practice.done ? 'Finished' : waitingForChoice ? 'Retry or continue' : yourTurn ? 'Your move' : 'Opponent thinking…'}
-                    </span>
-                  </div>
-                  {/* single fixed row: your graded moves (scrolls sideways) */}
-                  <MoveStrip rows={2}>
-                    {practice.graded.length === 0 && <span className="font-sans text-xs text-muted-foreground">Your graded moves appear here.</span>}
-                    {practice.graded.map((g, i) => (
-                      <Badge key={i} variant="outline" className="shrink-0 font-mono" style={{ color: JUDGEMENT[g.exp.judgement].color }}
-                        ref={i === practice.graded.length - 1 ? (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
-                        {g.label}{g.san}
-                      </Badge>
-                    ))}
-                  </MoveStrip>
-                  {/* fixed action row: buttons are disabled, never added or removed */}
-                  <div className="flex h-8 items-center gap-2">
-                    {practice.done ? (
-                      <>
-                        <Button size="sm" onClick={() => { setPath((p) => p.slice(0, practice.startLen)); setPractice({ ...practice, graded: [], done: false }) }}>
-                          <RotateCcw /> Again
-                        </Button>
-                        <span className="min-w-0 flex-1 truncate text-xs">
-                          {summary && Object.entries(summary).map(([j, n]) => `${n} ${JUDGEMENT[j as keyof typeof JUDGEMENT].label.toLowerCase()}`).join(' · ')}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Button size="sm" variant={waitingForChoice ? 'default' : 'outline'} disabled={!waitingForChoice} onClick={retry}>
-                          <Undo2 /> Retry
-                        </Button>
-                        <Button size="sm" variant="outline" disabled={!waitingForChoice}
-                          onClick={() => setPractice({ ...practice, ackPly: last!.ply })}>
-                          Continue anyway
-                        </Button>
-                      </>
-                    )}
-                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setPractice(null); setTab('repertoire') }}><Square /> Stop</Button>
-                  </div>
-                </div>
-                <ScrollArea className="min-h-0 flex-1 rounded-lg border bg-card">
-                  <Explanation m={last?.exp ?? null} you={null} preview={null} onPreview={() => {}}
-                    emptyText="Make your move on the board. Athena grades it here." />
-                </ScrollArea>
+                <Button size="sm" variant={waitingForChoice ? 'default' : 'outline'} disabled={!waitingForChoice} onClick={retry}><Undo2 /> Retry</Button>
+                <Button size="sm" variant="outline" disabled={!waitingForChoice} onClick={() => setPractice({ ...practice, ackPly: last!.ply })}>Keep going</Button>
               </>
             )}
-          </TabsContent>
-        </Tabs>
+            <Button size="sm" variant="outline" className="ml-auto" disabled={!practice} onClick={stop}><Square /> Stop</Button>
+          </PanelFooter>
+        </SidePanel>
       </div>
     </div>
+  )
+}
+
+/** The move to learn here, and why, in a few words. Your usual move gets one line if it's worse. */
+function BestMove({ why, yours, onPlay }: { why: OpeningWhy | null; yours: boolean; onPlay: (uci: string) => void }) {
+  if (!why) {
+    return <div className="flex h-16 items-center gap-2 rounded-md bg-muted/40 px-3 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Best move…</div>
+  }
+  if (!why.best) return null
+  return (
+    <div className="space-y-2 rounded-md bg-muted/40 p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <Zap className="size-4 text-judge-best" />
+        <span>{yours ? 'Best move' : 'Their best move'}:</span>
+        <button className="rounded px-1 font-mono font-semibold text-judge-best hover:bg-accent" onClick={() => onPlay(why.best!.uci)}>{why.best.san}</button>
+      </div>
+      {why.best.why.length > 0 && (
+        <ul className="space-y-0.5 pl-6 text-muted-foreground">{why.best.why.map((r, i) => <li key={i}>{r}</li>)}</ul>
+      )}
+      {why.usual && why.usual.loss >= 3 && (
+        <div className="flex items-start gap-2 border-t pt-2">
+          <CircleX className="mt-0.5 size-4 shrink-0 text-judge-mistake" />
+          <span>You usually play <b className="font-mono">{why.usual.san}</b>{why.usual.why[0] ? <>. {why.usual.why[0]}</> : '. It\'s weaker.'}</span>
+        </div>
+      )}
+      {why.usual && why.usual.loss < 3 && (
+        <div className="flex items-center gap-2 border-t pt-2">
+          <CheckCircle2 className="size-4 text-judge-best" /> <span>Your usual <b className="font-mono">{why.usual.san}</b> is fine too.</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Three steps, shown on the first visit; the ? button brings it back. */
+function Guide({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="relative rounded-md border border-dashed p-3 pr-8 text-sm">
+      <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-1.5" title="Hide" onClick={onClose}><X /></Button>
+      <ol className="list-decimal space-y-1 pl-4">
+        <li>Pick an opening on the left.</li>
+        <li>Click moves to follow your games.</li>
+        <li>Press <b>Practise from here</b> to play it.</li>
+      </ol>
+    </div>
+  )
+}
+
+/** One practice move: good or not, and the one thing to know. */
+function PracticeVerdict({ g }: { g: Graded }) {
+  const j = JUDGEMENT[g.exp.judgement]
+  const bad = ['inaccuracy', 'mistake', 'blunder'].includes(g.exp.judgement)
+  // one plain reason: what goes wrong, else what the better move does
+  const why = (g.exp.punish_reasons ?? g.exp.reasons).find((r) => !r.startsWith('Eval ') && !r.endsWith(':'))
+    ?? g.exp.reasons.find((r) => r.startsWith('What '))?.replace(/^What (\S+) does: /, '$1: ')
+  return (
+    <div className="space-y-1 rounded-md bg-muted/40 p-3 text-sm">
+      <div className="flex items-center gap-2">
+        {bad ? <CircleX className="size-4" style={{ color: j.color }} /> : <CheckCircle2 className="size-4" style={{ color: j.color }} />}
+        <span><b className="font-mono">{g.label}{g.san}</b> <span style={{ color: j.color }}>{j.label.toLowerCase()}</span></span>
+      </div>
+      {bad && g.exp.best && <div>Better: <b className="font-mono text-judge-best">{g.exp.best}</b></div>}
+      {bad && why && <div className="text-muted-foreground">{why}</div>}
+    </div>
+  )
+}
+
+function PracticeSummary({ graded }: { graded: Graded[] }) {
+  const good = graded.filter((g) => !['inaccuracy', 'mistake', 'blunder'].includes(g.exp.judgement)).length
+  return <div className="text-sm"><b>{good}</b> of {graded.length} moves good.</div>
+}
+
+/** Left column: your openings, most played first, by colour. */
+function OpeningList({ mine, color, current, onChoose, locked }: {
+  mine: MyOpening[]; color: Side; current: MyOpening | null; onChoose: (c: Side, moves: string[]) => void; locked: boolean
+}) {
+  const item = (o: MyOpening) => (
+    <li key={`${o.color}:${o.name}`}>
+      <button disabled={locked} onClick={() => onChoose(o.color, o.moves)}
+        className={cn('flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+          current === o && 'bg-accent ring-1 ring-primary/40')}>
+        <span className="min-w-0 flex-1 truncate">{o.name}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{o.games}</span>
+        <span className="w-9 text-right text-xs tabular-nums"><ScoreText score={o.score} /></span>
+      </button>
+    </li>
+  )
+  const side = (c: Side) => {
+    const list = mine.filter((o) => o.color === c)
+    const often = list.filter((o) => o.games >= OFTEN)
+    const rest = list.filter((o) => o.games < OFTEN)
+    return (
+      <section key={c}>
+        <div className="flex items-center px-3 pb-1 text-xs font-medium text-muted-foreground">
+          <span className="flex-1">As {c}</span><span>games · score</span>
+        </div>
+        <ul className="space-y-0.5">
+          <li>
+            <button disabled={locked} onClick={() => onChoose(c, [])}
+              className={cn('w-full rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:opacity-50',
+                color === c && !current && 'bg-accent ring-1 ring-primary/40')}>
+              From move 1
+            </button>
+          </li>
+          {often.map(item)}
+        </ul>
+        {rest.length > 0 && (
+          <Collapsible>
+            <CollapsibleTrigger render={<Button variant="ghost" size="xs" className="group mt-0.5 w-full justify-start text-muted-foreground" />}>
+              <ChevronDown className="transition-transform group-data-[panel-open]:rotate-180" /> Less often ({rest.length})
+            </CollapsibleTrigger>
+            <CollapsibleContent><ul className="space-y-0.5">{rest.map(item)}</ul></CollapsibleContent>
+          </Collapsible>
+        )}
+      </section>
+    )
+  }
+  return (
+    <aside className="flex w-72 shrink-0 flex-col border-r">
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-4 p-3">
+          <div className="px-3 text-sm font-medium">Your openings</div>
+          {side('white')}
+          {side('black')}
+        </div>
+      </ScrollArea>
+    </aside>
   )
 }

@@ -351,6 +351,56 @@ def _play(moves: list[str]) -> tuple[chess.Board, list[chess.Move]]:
     return board, played
 
 
+_myop_cache: dict[str, object] = {"count": -1, "data": []}
+
+
+@app.get("/api/openings/mine")
+def openings_mine() -> list[dict]:
+    """Your openings by colour, most played first, with the moves that reach each one."""
+    n = _q("SELECT count(*) AS n FROM games")[0]["n"]
+    if _myop_cache["count"] != n:
+        with _db_lock:
+            _myop_cache["data"] = repertoire.my_openings(_conn, settings().chesscom_username)
+        _myop_cache["count"] = n
+    return _myop_cache["data"]  # type: ignore[return-value]
+
+
+class WhyReq(BaseModel):
+    moves: list[str] = []
+    usual: str | None = None      # UCI of the move you usually play here, if any
+
+
+def _short(reasons: list[str]) -> list[str]:
+    """Drop headers and number-heavy lines; keep plain one-liners."""
+    return [r for r in reasons if not r.endswith(":") and not r.startswith(("Eval ", "Other good moves", "No material"))
+            and "possible moves" not in r]
+
+
+@app.post("/api/openings/why")
+def opening_why(body: WhyReq) -> dict:
+    """Why the engine's move is best here, in a few plain words; and what's wrong with your usual move."""
+    from .explain import what_move_does
+    board, _ = _play(body.moves)
+    if board.is_game_over():
+        return {"best": None, "usual": None}
+    lines = _engine_lines(board)
+    if not lines:
+        return {"best": None, "usual": None}
+    best = lines[0].move
+    out: dict = {"best": {"san": board.san(best), "uci": best.uci(), "why": what_move_does(board, best, board.turn)[:3]},
+                 "usual": None}
+    if body.usual and body.usual != best.uci():
+        mv = chess.Move.from_uci(body.usual)
+        if mv in board.legal_moves:
+            after = board.copy()
+            after.push(mv)
+            al = _engine_lines(after) if not after.is_game_over() else []
+            e = explain_move(board, mv, lines, al, ply=len(body.moves) + 1)
+            d = e.to_dict()
+            out["usual"] = {"san": e.san, "uci": body.usual, "loss": round(e.loss), "why": _short(d["punish_reasons"])[:2]}
+    return out
+
+
 @app.post("/api/openings/node")
 def opening_node(body: NodeReq) -> dict:
     """Everything about one position of your repertoire: your games, masters, players at your rating, engine."""
@@ -408,28 +458,13 @@ def opening_node(body: NodeReq) -> dict:
                         usual["engine"] = {"eval": format_cp(al[0].cp if after.turn == chess.WHITE else -al[0].cp),
                                            "win": round(win_usual, 1), "rank": None}
                     if loss >= 5:
-                        insights.append(f"You usually play {usual['san']} here ({usual['you']['games']} games), but "
-                                        f"{board.san(best.move)} is clearly stronger: {usual['san']} gives away about "
-                                        f"{loss:.0f}% winning chances.")
+                        insights.append(f"Better than your usual {usual['san']}: {board.san(best.move)}.")
                     elif loss < 2:
-                        insights.append(f"Your usual {usual['san']} is as good as the engine's choice. Keep it.")
-        total_m = sum(m["games"] for m in masters)
-        um = usual["masters"]
-        if total_m >= 50 and (um is None or um["share"] < 1):
-            insights.append(f"Strong players almost never play {usual['san']} here, so this is where you leave known "
-                            "theory. That's fine if the engine agrees; otherwise it's the move to fix.")
+                        insights.append(f"Your usual {usual['san']} is good. Keep it.")
     if not your_turn and node:
         weak = [r for r in ordered if r["you"] and r["you"]["games"] >= 5 and r["you"]["score"] <= 35]
         for r in weak[:2]:
-            insights.append(f"When opponents play {r['san']} here you score only {r['you']['score']}% "
-                            f"({r['you']['games']} games). That's the reply to prepare first: follow it and practise it.")
-        opp = sorted((r for r in ordered if r["you"]), key=lambda r: -r["you"]["games"])[:3]
-        if opp:
-            insights.append("Your opponents have answered here with " +
-                            ", ".join(f"{r['san']} ({r['you']['games']}×)" for r in opp) + ". Know your reply to each.")
-    if node and node.games >= 4 and node.points / node.games <= 0.35:
-        insights.append(f"You score only {100 * node.points / node.games:.0f}% from this position over {node.games} "
-                        "games: worth studying.")
+            insights.append(f"You struggle against {r['san']}: {r['you']['score']}% in {r['you']['games']} games. Click it.")
 
     op = openings.lookup(board)
     return {

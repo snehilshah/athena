@@ -71,3 +71,46 @@ def build(conn: sqlite3.Connection, username: str) -> Repertoire:
                 n.sample_games.append(r["id"])
             board.push(mv)
     return rep
+
+
+def my_openings(conn: sqlite3.Connection, username: str, min_games: int = 5) -> list[dict]:
+    """The opening families you play, per colour: games, your score, and the usual moves that reach them
+    (the shortest move order you most often used to get there)."""
+    from collections import Counter
+
+    from . import openings
+
+    u = username.lower()
+    stats: dict[tuple[str, str], list[float]] = defaultdict(list)
+    entries: dict[tuple[str, str], Counter[tuple[str, ...]]] = defaultdict(Counter)
+    for r in conn.execute("SELECT white, black, result, pgn FROM games").fetchall():
+        white, black = (r["white"] or "").lower(), (r["black"] or "").lower()
+        if u not in (white, black):
+            continue
+        color = "white" if white == u else "black"
+        game = chess.pgn.read_game(io.StringIO(r["pgn"]))
+        if game is None:
+            continue
+        moves = list(game.mainline_moves())[:MAX_PLIES]
+        info = openings.identify(moves, game.board())
+        if not info.opening:
+            continue
+        fam = info.opening.name.split(":")[0].strip()
+        board = game.board()
+        path: list[str] = []
+        for m in moves:
+            board.push(m)
+            path.append(m.uci())
+            op = openings.lookup(board)
+            if op and op.name.split(":")[0].strip() == fam:
+                break
+        res = r["result"]
+        stats[(color, fam)].append(0.5 if res == "1/2-1/2" else 1.0 if (res == "1-0") == (color == "white") else 0.0)
+        entries[(color, fam)][tuple(path)] += 1
+    out = []
+    for (color, fam), s in stats.items():
+        if len(s) < min_games:
+            continue
+        out.append({"color": color, "name": fam, "games": len(s), "score": round(100 * sum(s) / len(s)),
+                    "moves": list(entries[(color, fam)].most_common(1)[0][0])})
+    return sorted(out, key=lambda x: -x["games"])
