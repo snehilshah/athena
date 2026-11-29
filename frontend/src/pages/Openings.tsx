@@ -192,12 +192,12 @@ export function OpeningsPage() {
         </div>
 
         {/* line from the start */}
-        <div className="shrink-0 rounded-lg border bg-card px-2 py-0.5">
-          <MoveStrip>
+        <div className="shrink-0">
+          <MoveStrip rows={3} className="bg-card">
             <button className="shrink-0 rounded px-1 text-xs text-muted-foreground hover:bg-accent" disabled={inPractice} onClick={() => setPath([])}>start</button>
             {steps.map((s, i) => (
               <button key={i} disabled={inPractice} onClick={() => setPath((p) => p.slice(0, i + 1))}
-                ref={i === steps.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+                ref={i === steps.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 className={cn('shrink-0 rounded px-1 hover:bg-accent', i === steps.length - 1 && 'bg-primary/20 font-semibold')}>
                 {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}
               </button>
@@ -289,11 +289,11 @@ export function OpeningsPage() {
                     </span>
                   </div>
                   {/* single fixed row: your graded moves (scrolls sideways) */}
-                  <MoveStrip>
-                    {practice.graded.length === 0 && <span className="text-xs text-muted-foreground">Your graded moves appear here.</span>}
+                  <MoveStrip rows={2}>
+                    {practice.graded.length === 0 && <span className="font-sans text-xs text-muted-foreground">Your graded moves appear here.</span>}
                     {practice.graded.map((g, i) => (
                       <Badge key={i} variant="outline" className="shrink-0 font-mono" style={{ color: JUDGEMENT[g.exp.judgement].color }}
-                        ref={i === practice.graded.length - 1 ? (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}>
+                        ref={i === practice.graded.length - 1 ? (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
                         {g.label}{g.san}
                       </Badge>
                     ))}

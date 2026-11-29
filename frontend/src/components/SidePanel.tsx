@@ -81,11 +81,14 @@ export function EngineLines({ fen, lines, rows, onPlay, evalText = (e) => e, pla
   )
 }
 
-/** A row of moves that never wraps: scrolls sideways and keeps the current move in view. */
-export function MoveStrip({ children }: { children: ReactNode }) {
+/**
+ * A box of moves: wraps onto `rows` lines and scrolls vertically inside a fixed height, so it never grows.
+ * Put a ref with scrollIntoView({block: 'nearest'}) on the current move to keep it in view.
+ */
+export function MoveStrip({ children, rows = 3, className }: { children: ReactNode; rows?: number; className?: string }) {
   return (
-    <div className="flex h-7 w-full items-center gap-x-1 overflow-x-auto whitespace-nowrap font-mono text-sm [scrollbar-width:thin]">
-      {children}
-    </div>
+    <ScrollArea className={cn('w-full rounded-md border bg-muted/20', className)} style={{ height: `${rows * 1.5 + 0.5}rem` }}>
+      <div className="flex flex-wrap content-start gap-x-1 p-1 font-mono text-sm [&>*]:leading-6">{children}</div>
+    </ScrollArea>
   )
 }

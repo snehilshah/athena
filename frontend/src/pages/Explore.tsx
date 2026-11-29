@@ -247,12 +247,12 @@ export function ExplorePage() {
             placeholder={engineOn ? (thinking ? 'Thinking…' : '') : 'Turn the engine on for evals and explanations.'} />
         </PanelSection>
         <PanelSection>
-          <div className="text-xs font-medium text-muted-foreground">Your line</div>
-          <MoveStrip>
-            {steps.length === 0 && <span className="text-xs text-muted-foreground">Drag a piece to make a move.</span>}
+          <div className="mb-1 text-xs font-medium text-muted-foreground">Your line</div>
+          <MoveStrip rows={3}>
+            {steps.length === 0 && <span className="font-sans text-xs text-muted-foreground">Drag a piece to make a move.</span>}
             {steps.map((s, i) => (
               <button key={i} onClick={() => { setPreview(null); setCursor(i + 1) }}
-                ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+                ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 className={cn('shrink-0 rounded px-1 hover:bg-accent', i + 1 === cursor && 'bg-primary/20 font-semibold',
                   i + 1 > cursor && 'text-muted-foreground')}>
                 {s.label && <span className="text-muted-foreground">{s.label}</span>}{s.san}

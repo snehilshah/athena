@@ -342,14 +342,14 @@ export function EndgamesPage() {
   // the move strip under the board (drill or analysis); green = kept the result, red = lost it
   const strip = (entries: Entry[], at: number, jump: (i: number) => void) => (
     <MoveStrip>
-      {entries.length <= 1 && <span className="text-xs text-muted-foreground">Your moves appear here. ← → step through them.</span>}
+      {entries.length <= 1 && <span className="font-sans text-xs text-muted-foreground">Your moves appear here.</span>}
       {entries.map((h, i) => {
         if (i === 0 || !h.last) return null
         const st = playLine(entries[i - 1].fen, [h.last])[0]
         if (!st) return null
         const label = st.label.endsWith('...') && i > 1 ? '' : st.label
         return (
-          <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+          <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
             title={h.grade ? (h.grade.kept ? 'kept the result' : 'lost the result') : "opponent's move"}
             className={cn('shrink-0 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
               h.grade && (h.grade.kept ? 'text-judge-best' : 'text-judge-blunder'))}>
@@ -415,7 +415,7 @@ export function EndgamesPage() {
 
       {/* board */}
       <div className="flex min-w-0 flex-1 flex-col items-center gap-2 p-4">
-        <div className="relative flex w-full max-w-[min(100%,calc(100vh-12rem))] gap-2">
+        <div className="relative flex w-full max-w-[min(100%,calc(100vh-17rem))] gap-2">
           <div className={cn('flex transition-opacity', sandbox ? 'opacity-100' : 'invisible opacity-0')}>
             <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />
           </div>
@@ -429,20 +429,21 @@ export function EndgamesPage() {
             </Badge>
           )}
         </div>
-        {/* fixed-height rows under the board: controls, move strip, preview notice */}
-        <div className="flex w-full max-w-[min(100%,calc(100vh-12rem))] items-center gap-1 pl-8">
+        {/* fixed-height rows under the board: controls, move box, preview notice */}
+        <div className="flex w-full max-w-[min(100%,calc(100vh-17rem))] items-center gap-1 pl-8">
           <Button variant="outline" size="icon-sm" title="Back (←)" onClick={stepBack}
             disabled={sandbox ? sandbox.cursor === 0 : cursor === 0}><ChevronLeft /></Button>
           <Button variant="outline" size="icon-sm" title="Forward (→)" onClick={stepFwd}
             disabled={sandbox ? sandbox.cursor === sandbox.entries.length - 1 : atEnd}><ChevronRight /></Button>
-          <div className="min-w-0 flex-1 px-1">
-            {sandbox
-              ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
-              : strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
-          </div>
-          <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
+          <span className="ml-1 text-xs text-muted-foreground">{sandbox ? 'Analysis moves' : 'Moves'} · ← → to step</span>
+          <Button variant="outline" size="sm" className="ml-auto" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
         </div>
-        <div className="flex h-8 w-full max-w-[min(100%,calc(100vh-12rem))] items-center pl-8 text-sm">
+        <div className="w-full max-w-[min(100%,calc(100vh-17rem))] pl-8">
+          {sandbox
+            ? strip(sandbox.entries, sandbox.cursor, (i) => { setSandbox({ ...sandbox, cursor: i }); setPreview(null) })
+            : strip(history, cursor, (i) => { setCursor(i); setPreview(null); setHint(null) })}
+        </div>
+        <div className="flex h-8 w-full max-w-[min(100%,calc(100vh-17rem))] items-center pl-8 text-sm">
           {preview && (
             <div className="flex w-full items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1">
               <span className="min-w-0 flex-1 truncate">Showing: <b>{preview.title}</b> — ← → to step</span>
