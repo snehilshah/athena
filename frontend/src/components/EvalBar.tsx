@@ -8,7 +8,8 @@ export function EvalBar({ whiteWin, label, orientation }: { whiteWin: number; la
       <div className={cn('absolute inset-x-0 bg-[#ebdbb2] transition-all duration-300', whiteOnBottom ? 'bottom-0' : 'top-0')}
         style={{ height: `${whiteWin}%` }} />
       <div className={cn('absolute inset-x-0 text-center font-mono text-[10px] font-semibold',
-        (whiteWin >= 50) === whiteOnBottom ? 'bottom-1 text-[#3c3836]' : 'top-1 text-[#ebdbb2]')}>
+        // at the leading side's end of the bar, in the opposite colour so it's readable
+        (whiteWin >= 50) === whiteOnBottom ? 'bottom-1' : 'top-1', whiteWin >= 50 ? 'text-[#3c3836]' : 'text-[#ebdbb2]')}>
         {label}
       </div>
     </div>

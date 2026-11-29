@@ -188,8 +188,8 @@ export const api = {
     '/api/endgames/position', { method: 'POST', body: JSON.stringify({ fen }), signal }),
   egHint: (fen: string) => call<{ best: { uci: string; san: string } | null; result?: string; keepers: string[] }>(
     '/api/endgames/hint', { method: 'POST', body: JSON.stringify({ fen }) }),
-  analyse: (fen: string, signal?: AbortSignal) =>
-    call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen }), signal }),
+  analyse: (fen: string, signal?: AbortSignal, multipv = 3) =>
+    call<Analysis>('/api/analyse', { method: 'POST', body: JSON.stringify({ fen, multipv }), signal }),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>
     call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
 }

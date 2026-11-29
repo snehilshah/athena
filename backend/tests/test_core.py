@@ -33,6 +33,7 @@ def test_judge_thresholds():
 
 def test_format_cp():
     assert format_cp(130) == "+1.3"
+    assert format_cp(19980) == "+TB" and format_cp(-19980) == "-TB"
     assert format_cp(100_000 - 3) == "#3"
     assert format_cp(-(100_000 - 2)) == "#-2"
 

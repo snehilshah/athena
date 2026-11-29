@@ -4,9 +4,10 @@ import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import { Bot, CheckCircle2, ChevronLeft, ChevronRight, FlaskConical, Lightbulb, Loader2, RotateCcw, Trophy, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type EgGrade, type EgPosition, type EndgameMistake, type Lesson, type Side } from '@/api'
+import { api, type Analysis, type EgGrade, type EgPosition, type EndgameMistake, type Lesson, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
+import { EvalBar } from '@/components/EvalBar'
 import { EndgameVerdict, Spoiler } from '@/components/EndgameVerdict'
 import type { Preview } from '@/components/LineChips'
 import { PromotionDialog } from '@/components/PromotionDialog'
@@ -66,11 +67,12 @@ export function EndgamesPage() {
   const [cursor, setCursor] = useState(0)
   const [busy, setBusy] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
-  const [promo, setPromo] = useState<{ from: Key; to: Key } | null>(null)
+  const [promo, setPromo] = useState<{ from: Key; to: Key; mode: 'drill' | 'analysis' | 'auto' } | null>(null)
   const [solved, setSolved] = useState(loadSolved)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [sandbox, setSandbox] = useState<Sandbox | null>(null)
   const [sbPos, setSbPos] = useState<EgPosition | null>(null)
+  const [sbEngine, setSbEngine] = useState<Analysis | null>(null)
 
   useEffect(() => {
     api.lessons().then(setLessons).catch((e) => toast.error(e.message))
@@ -155,16 +157,10 @@ export function EndgamesPage() {
     }
   }, [drill, fen, yourMoves, solved, cursor])
 
-  const onMove = useCallback((from: Key, to: Key) => {
-    if (isPromotion(fen, from, to)) setPromo({ from, to })
-    else submit(`${from}${to}`)
-  }, [fen, submit])
-
   // right after a result-losing move: offer take back / play on (you can still just press ←)
   const mistakeOpen = !!grade && !grade.kept && atEnd && gradeIdx === cursor && state === 'ongoing'
   const canMove = !!drill && turn === drill.you && !busy && state === 'ongoing' && !mistakeOpen
   const dests = useMemo(() => legalDests(fen), [fen])
-  const movable = useMemo(() => (canMove ? { color: turn, dests, onMove } : undefined), [canMove, turn, dests, onMove])
 
   // ---- free analysis: move either side from any position, every move judged exactly
   const sbEntry = sandbox?.entries[sandbox.cursor]
@@ -183,15 +179,19 @@ export function EndgamesPage() {
     setSandbox((sb) => sb && { entries: [...sb.entries.slice(0, sb.cursor + 1), e], cursor: sb.cursor + 1 })
   }, [])
 
-  const sbMove = useCallback(async (uci: string) => {
-    const opt = playLine(sbFen, [uci])[0]
-    if (!opt || !sandbox) return
-    const at = sandbox.cursor
-    sbPush({ fen: opt.fen, last: uci }) // instantly; the verdict is filled in below
+  // play `uci` in analysis on top of `base` (the current analysis, or a fresh one from a drill position)
+  const analyseMove = useCallback(async (base: Sandbox, uci: string) => {
+    const from = base.entries[base.cursor].fen
+    const opt = playLine(from, [uci])[0]
+    if (!opt) return
+    const at = base.cursor
+    // instantly; the verdict is filled in below
+    setSandbox({ entries: [...base.entries.slice(0, at + 1), { fen: opt.fen, last: uci }], cursor: at + 1 })
     setBusy(true)
     setPreview(null)
+    setHint(null)
     try {
-      const r = await api.egGrade(sbFen, uci)
+      const r = await api.egGrade(from, uci)
       setSandbox((sb) => {
         if (!sb || sb.entries[at + 1]?.fen !== opt.fen) return sb
         const entries = [...sb.entries]
@@ -204,7 +204,34 @@ export function EndgamesPage() {
     } finally {
       setBusy(false)
     }
-  }, [sbFen, sbPush, sandbox])
+  }, [])
+  const sbMove = useCallback((uci: string) => { if (sandbox) analyseMove(sandbox, uci) }, [sandbox, analyseMove])
+
+  // drag in the drill: your move → graded drill move; anything else (the opponent's side, or a paused drill)
+  // → straight into free analysis from this position
+  const onMove = useCallback((from: Key, to: Key) => {
+    const mode = canMove ? 'drill' : 'auto'
+    if (isPromotion(fen, from, to)) { setPromo({ from, to, mode }); return }
+    if (mode === 'drill') submit(`${from}${to}`)
+    else analyseMove({ entries: [{ fen }], cursor: 0 }, `${from}${to}`)
+  }, [fen, submit, canMove, analyseMove])
+  const movable = useMemo(() => (drill && !busy ? { color: turn, dests, onMove } : undefined), [drill, busy, turn, dests, onMove])
+
+  // several moves at once (clicking into an engine line); each gets its exact verdict
+  const sbPlayLine = async (ucis: string[]) => {
+    if (!sandbox) return
+    const steps = playLine(sbFen, ucis)
+    const at = sandbox.cursor
+    const fens = [sbFen, ...steps.map((st) => st.fen)]
+    setSandbox({ entries: [...sandbox.entries.slice(0, at + 1), ...steps.map((st) => ({ fen: st.fen, last: st.uci }))], cursor: at + steps.length })
+    const grades = await Promise.all(steps.map((st, i) => api.egGrade(fens[i], st.uci).catch(() => null)))
+    setSandbox((sb) => {
+      if (!sb || sb.entries[at + steps.length]?.fen !== fens[steps.length]) return sb
+      const entries = [...sb.entries]
+      grades.forEach((g, i) => { if (g) entries[at + 1 + i] = { ...entries[at + 1 + i], grade: g.grade } })
+      return { ...sb, entries }
+    })
+  }
 
   const sbReply = async () => {
     setBusy(true)
@@ -219,16 +246,22 @@ export function EndgamesPage() {
     }
   }
 
+  const inSandbox = !!sandbox
   useEffect(() => {
-    if (!sandbox) { setSbPos(null); return }
+    if (!inSandbox) { setSbPos(null); setSbEngine(null); return }
     const ac = new AbortController()
     api.egPosition(sbFen, ac.signal).then(setSbPos).catch(() => {})
-    return () => ac.abort()
-  }, [sandbox, sbFen])
+    // engine eval + top 2 lines (debounced; stepping quickly through moves doesn't queue work)
+    const t = setTimeout(() => api.analyse(sbFen, ac.signal, 2).then(setSbEngine).catch(() => {}), 250)
+    return () => { clearTimeout(t); ac.abort() }
+  }, [inSandbox, sbFen])
+  const sbLines = sbEngine?.fen === sbFen ? sbEngine.lines : []
+  const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : 50
+  const evalWord = (e: string) => (e === '+TB' ? 'White wins' : e === '-TB' ? 'Black wins' : e)
 
   const sbDests = useMemo(() => legalDests(sbFen), [sbFen])
   const sbOnMove = useCallback((from: Key, to: Key) => {
-    if (isPromotion(sbFen, from, to)) setPromo({ from, to })
+    if (isPromotion(sbFen, from, to)) setPromo({ from, to, mode: 'analysis' })
     else sbMove(`${from}${to}`)
   }, [sbFen, sbMove])
   const sbMovable = useMemo(() => (sandbox && !busy ? { color: sbTurn, dests: sbDests, onMove: sbOnMove } : undefined),
@@ -376,9 +409,19 @@ export function EndgamesPage() {
 
       {/* board */}
       <div className="flex min-w-0 flex-1 flex-col items-center gap-3 p-4">
-        <div className={cn('w-full max-w-[min(100%,calc(100vh-11rem))] rounded-sm', sandbox && 'ring-2 ring-judge-only/60 ring-offset-4 ring-offset-background')}>
-          <Board fen={boardFen} orientation={drill?.you ?? 'white'} lastMove={boardLast ? uciKeys(boardLast) : undefined}
-            shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} />
+        <div className="relative flex w-full max-w-[min(100%,calc(100vh-11rem))] gap-2">
+          <div className={cn('flex transition-opacity', sandbox ? 'opacity-100' : 'invisible opacity-0')}>
+            <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />
+          </div>
+          <div className={cn('min-w-0 flex-1', sandbox && 'board-analysis')}>
+            <Board fen={boardFen} orientation={drill?.you ?? 'white'} lastMove={boardLast ? uciKeys(boardLast) : undefined}
+              shapes={shapes} check={inCheck(boardFen)} movable={pv ? undefined : sandbox ? sbMovable : movable} />
+          </div>
+          {sandbox && (
+            <Badge className="pointer-events-none absolute top-2 right-2 z-10 gap-1 bg-[#5f7773] text-white shadow">
+              <FlaskConical className="size-3" /> Analysis
+            </Badge>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" title="Back (←)" onClick={stepBack}
@@ -431,7 +474,8 @@ export function EndgamesPage() {
               <Button variant="ghost" size="xs" className="ml-auto" onClick={() => setSandbox(null)}>Back to the drill (Esc)</Button>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Move for either side. Every move is judged exactly by the tablebase. Your drill is untouched.
+              Move for either side (or just drag a piece during a drill). Every move is judged exactly by the
+              tablebase; the engine lines show how Stockfish would continue. Your drill is untouched.
             </p>
             <div className="rounded-md bg-muted/50 px-3 py-2 text-sm">
               {sbPos?.game_over ? <>Game over: <b>{sbPos.game_over}</b></>
@@ -439,6 +483,27 @@ export function EndgamesPage() {
                     sbPos.result === 'draw' ? 'text-foreground' : (sbPos.result === 'win') === (sbTurn === 'white') ? 'text-judge-best' : 'text-judge-blunder')}>
                     {sbPos.result === 'draw' ? 'draw' : `${SIDE_NAME(sbPos.result === 'win' ? sbTurn : other(sbTurn))} wins`}</b></>
                 : <Loader2 className="size-3.5 animate-spin" />}
+            </div>
+            <div className="min-h-[3.25rem] space-y-1">
+              {sbLines.map((l, i) => {
+                const ps = playLine(sbFen, l.uci).slice(0, 8)
+                return (
+                  <div key={i} className="flex items-start gap-2">
+                    <span className="mt-0.5 min-w-12 shrink-0 rounded bg-muted px-1 py-0.5 text-center font-mono text-xs font-semibold">
+                      {evalWord(l.eval)}
+                    </span>
+                    <div className="flex min-w-0 flex-wrap gap-x-1 gap-y-0.5 font-mono text-xs">
+                      {ps.map((st, j) => (
+                        <button key={j} onClick={() => sbPlayLine(l.uci.slice(0, j + 1))} title="Play up to this move"
+                          className={cn('rounded px-0.5 hover:bg-accent', j === 0 && 'font-semibold text-primary')}>
+                          {st.label && <span className="text-muted-foreground">{st.label}</span>}{st.san}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+              {!sbLines.length && !sbPos?.game_over && <div className="text-xs text-muted-foreground">Engine thinking…</div>}
             </div>
             {sbGrade && (
               <EndgameVerdict grade={sbGrade} who={`${SIDE_NAME(other(sbTurn))}'s`} opponent={SIDE_NAME(sbTurn)}
@@ -513,7 +578,12 @@ export function EndgamesPage() {
 
       <PromotionDialog open={!!promo} onCancel={() => setPromo(null)}
         onPick={(p) => {
-          if (promo) (sandbox ? sbMove : submit)(`${promo.from}${promo.to}${p}`)
+          if (promo) {
+            const u = `${promo.from}${promo.to}${p}`
+            if (promo.mode === 'drill') submit(u)
+            else if (promo.mode === 'analysis') sbMove(u)
+            else analyseMove({ entries: [{ fen }], cursor: 0 }, u)
+          }
           setPromo(null)
         }} />
     </div>

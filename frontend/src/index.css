@@ -171,6 +171,9 @@
   background-repeat: repeat !important;
 }
 cg-board square.last-move { background-color: var(--board-highlight); }
+/* analysis boards get a cool slate tint (like chess.com's analysis board) so you always know you're off the drill */
+.board-analysis { --board-light: #c9d3c6; --board-dark: #6f8a86; --board-highlight: rgba(125, 174, 163, 0.5); }
+.dark .board-analysis { --board-light: #b9c4b5; --board-dark: #5f7773; --board-highlight: rgba(125, 174, 163, 0.5); }
 /* legal-move hints (chessground's theme file normally provides these): a dot on empty squares, a ring on captures */
 cg-board square.selected { background-color: var(--board-highlight); }
 cg-board square.move-dest { background: radial-gradient(rgba(40, 40, 20, 0.38) 19%, rgba(0, 0, 0, 0) 20%); }

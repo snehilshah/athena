@@ -69,4 +69,6 @@ def format_cp(cp: int) -> str:
     if abs(cp) >= MATE_SCORE // 2:
         moves = MATE_SCORE - abs(cp)  # python-chess: Mate(n).score(mate_score=M) == M - n
         return f"#{moves}" if cp > 0 else f"#-{moves}"
+    if abs(cp) >= 15000:  # Stockfish's tablebase-win scores (~20000 minus distance): a known win, mate not yet seen
+        return "+TB" if cp > 0 else "-TB"
     return f"{cp / 100:+.1f}"
