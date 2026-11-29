@@ -396,6 +396,24 @@ export function EndgamesPage() {
     ? `Good, but ${badgeGrade.best_san} wins faster` : undefined
   const boardLast = pv ? pv.last : sandbox ? sbEntry?.last : current?.last
 
+  // eval bar: the exact tablebase result of the position on the board (1-0 / ½ / 0-1)
+  const [tbPos, setTbPos] = useState<{ fen: string; pos: EgPosition } | null>(null)
+  useEffect(() => {
+    if (!drill) return
+    const ac = new AbortController()
+    api.egPosition(boardFen, ac.signal).then((pos) => setTbPos({ fen: boardFen, pos })).catch(() => {})
+    return () => ac.abort()
+  }, [drill, boardFen])
+  const tbBar = (() => {
+    const p = tbPos?.pos
+    if (!p) return null
+    const mated = p.game_over === 'checkmate'
+    const res = mated ? 'loss' : p.result
+    if (!res && !p.game_over) return null
+    const whiteWins = res === 'draw' || !res ? null : (res === 'win') === (p.turn === 'white')
+    return whiteWins === null ? { win: 50, label: '½' } : whiteWins ? { win: 100, label: '1-0' } : { win: 0, label: '0-1' }
+  })()
+
   const byCat = useMemo(() => {
     const m = new Map<string, Lesson[]>()
     for (const l of lessons) m.set(l.category, [...(m.get(l.category) ?? []), l])
@@ -437,7 +455,7 @@ export function EndgamesPage() {
       </aside>
 
       <BoardStage
-        bar={sandbox && <EvalBar whiteWin={sbWhiteWin} label={sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill?.you ?? 'white'} />}
+        bar={drill && <EvalBar whiteWin={tbBar?.win ?? sbWhiteWin} label={tbBar?.label ?? sbLines[0]?.eval.replace(/^\+/, '') ?? ''} orientation={drill.you} />}
         board={<>
           <div className={cn(sandbox && 'board-analysis')}>
             <Board fen={boardFen} orientation={drill?.you ?? 'white'} lastMove={boardLast ? uciKeys(boardLast) : undefined}
