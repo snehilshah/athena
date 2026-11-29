@@ -157,3 +157,12 @@ def test_endgame_opponent_is_deterministic_and_never_gifts_material():
             assert first == second
             b.push(first)
             assert b.pieces(chess.PAWN, chess.WHITE), "opponent gave away its pawn"
+
+
+def test_recapture_is_not_winning_material():
+    from athena.explain import what_move_does
+    b = chess.Board()
+    for m in "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6".split():
+        b.push_san(m)
+    said = " ".join(what_move_does(b, b.parse_san("dxc6"), chess.BLACK))
+    assert "Takes back" in said and "nets" not in said

@@ -168,10 +168,14 @@ def what_move_does(before: chess.Board, move: chess.Move, me: chess.Color) -> li
         out.append("Castles: the king gets safe and the rook joins the game.")
     elif before.is_capture(move):
         gain = F.see(before, move)
-        if gain > 0:
+        behind = -F.material_balance(before, me)  # > 0: the opponent just took something
+        if 0 < gain <= behind:
+            even = "material is level again" if gain == behind else "it wins back material"
+            out.append(f"Takes back ({san}): {even}.")
+        elif gain > 0:
             out.append(f"Wins material: {san} nets {F.material_words(gain)}.")
         elif gain == 0:
-            out.append(f"Trades pieces ({san}).")
+            out.append(f"An even trade ({san}).")
     after.push(move)
     if after.is_check():
         out.append("Gives check.")
