@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { CheckCircle2, CircleX, Lightbulb, Loader2, RotateCcw, Trophy, Undo2 } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, CircleX, Lightbulb, Loader2, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type EgGrade, type EndgameMistake, type Lesson, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from '@/chess'
@@ -13,6 +13,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
+
+type Status = 'ongoing' | 'solved' | 'failed'
+interface Entry { fen: string; last?: string; grade?: EgGrade; status?: Status }
 
 interface Drill {
   key: string // lesson id or "mine:<game>"
@@ -50,10 +53,9 @@ export function EndgamesPage() {
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [mine, setMine] = useState<EndgameMistake[]>([])
   const [drill, setDrill] = useState<Drill | null>(null)
-  const [history, setHistory] = useState<{ fen: string; last?: string }[]>([])
-  const [grade, setGrade] = useState<EgGrade | null>(null)
-  const [state, setState] = useState<'ongoing' | 'solved' | 'failed'>('ongoing')
-  const [yourMoves, setYourMoves] = useState(0)
+  // Every position of the drill. Your moves carry their verdict; ← / → move `cursor` through it.
+  const [history, setHistory] = useState<Entry[]>([])
+  const [cursor, setCursor] = useState(0)
   const [busy, setBusy] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: Key; to: Key } | null>(null)
@@ -65,15 +67,24 @@ export function EndgamesPage() {
     api.endgameMistakes().then(setMine).catch(() => {})
   }, [])
 
-  const current = history[history.length - 1]
+  const current = history[cursor]
   const fen = current?.fen ?? drill?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1'
   const turn = sideToMove(fen)
+  const atEnd = cursor === history.length - 1
+  // the verdict to show: the latest of your moves up to the cursor
+  const gradeIdx = (() => { for (let i = cursor; i > 0; i--) if (history[i]?.grade) return i; return -1 })()
+  const grade = gradeIdx > 0 ? history[gradeIdx].grade! : null
+  const state: Status = current?.status ?? (gradeIdx > 0 ? history[gradeIdx].status ?? 'ongoing' : 'ongoing')
+  const yourMoves = history.slice(1, cursor + 1).filter((h) => !!h.grade).length
 
-  const opponentMoves = useCallback(async (f: string) => {
+  const opponentMoves = useCallback(async (f: string, upto: number) => {
     setBusy(true)
     try {
       const { reply } = await api.egReply(f)
-      if (reply) setHistory((h) => [...h, { fen: reply.fen, last: reply.uci }])
+      if (reply) {
+        setHistory((h) => [...h.slice(0, upto + 1), { fen: reply.fen, last: reply.uci, status: 'ongoing' }])
+        setCursor(upto + 1)
+      }
     } finally {
       setBusy(false)
     }
@@ -82,13 +93,11 @@ export function EndgamesPage() {
   const start = useCallback((d: Drill) => {
     setDrill(d)
     setHistory([{ fen: d.fen }])
-    setGrade(null)
-    setState('ongoing')
-    setYourMoves(0)
+    setCursor(0)
     setHint(null)
     setPreview(null)
     replaceQuery({ drill: d.key })
-    if (sideToMove(d.fen) !== d.you) opponentMoves(d.fen)
+    if (sideToMove(d.fen) !== d.you) opponentMoves(d.fen, 0)
   }, [opponentMoves])
 
   // open the drill named in the URL, else the first lesson
@@ -106,12 +115,13 @@ export function EndgamesPage() {
     setHint(null)
     setPreview(null)
     const before = fen
+    const at = cursor // moving from an earlier position replaces everything after it
     try {
       const r = await api.egMove({ fen: before, uci, you: drill.you, goal: drill.goal, your_moves: yourMoves, hold: drill.hold })
-      setGrade(r.grade)
-      setYourMoves((n) => n + 1)
-      setHistory((h) => [...h, { fen: r.fen, last: uci }, ...(r.reply ? [{ fen: r.reply.fen, last: r.reply.uci }] : [])])
-      setState(r.status)
+      const mine: Entry = { fen: r.fen, last: uci, grade: r.grade, status: r.reply ? 'ongoing' : r.status }
+      const next: Entry[] = r.reply ? [mine, { fen: r.reply.fen, last: r.reply.uci, status: r.status }] : [mine]
+      setHistory((h) => [...h.slice(0, at + 1), ...next])
+      setCursor(at + next.length)
       if (r.status === 'solved') {
         toast.success('Solved!')
         const s = new Set(solved)
@@ -124,29 +134,26 @@ export function EndgamesPage() {
     } finally {
       setBusy(false)
     }
-  }, [drill, fen, yourMoves, solved])
+  }, [drill, fen, yourMoves, solved, cursor])
 
   const onMove = useCallback((from: Key, to: Key) => {
     if (isPromotion(fen, from, to)) setPromo({ from, to })
     else submit(`${from}${to}`)
   }, [fen, submit])
 
-  const mistakeOpen = grade && !grade.kept && state === 'ongoing'
+  // right after a result-losing move: offer take back / play on (you can still just press ←)
+  const mistakeOpen = !!grade && !grade.kept && atEnd && gradeIdx === cursor && state === 'ongoing'
   const canMove = !!drill && turn === drill.you && !busy && state === 'ongoing' && !mistakeOpen
   const dests = useMemo(() => legalDests(fen), [fen])
   const movable = useMemo(() => (canMove ? { color: turn, dests, onMove } : undefined), [canMove, turn, dests, onMove])
 
+  // step back to the position before your last move (nothing is deleted: → brings it back)
   const takeBack = () => {
-    // drop your last move (and the reply, if any)
-    setHistory((h) => {
-      let i = h.length - 1
-      while (i > 0 && sideToMove(h[i].fen) !== drill?.you) i--
-      return h.slice(0, Math.max(1, i + 1))
-    })
-    setGrade(null)
+    let i = cursor
+    while (i > 0 && !history[i].grade) i--
+    setCursor(Math.max(0, i - 1))
     setPreview(null)
-    setYourMoves((n) => Math.max(0, n - 1))
-    setState('ongoing')
+    setHint(null)
   }
 
   const showHint = async () => {
@@ -174,7 +181,17 @@ export function EndgamesPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!preview) return
+      if ((e.target as HTMLElement).closest('textarea, input, [role="dialog"]')) return
+      if (!preview) {
+        if (e.key === 'ArrowLeft') setCursor((c) => Math.max(0, c - 1))
+        else if (e.key === 'ArrowRight') setCursor((c) => Math.min(history.length - 1, c + 1))
+        else if (e.key === 'Home') setCursor(0)
+        else if (e.key === 'End') setCursor(history.length - 1)
+        else return
+        setHint(null)
+        e.preventDefault()
+        return
+      }
       const len = playLine(preview.base, preview.ucis).length
       if (e.key === 'ArrowRight') setPreview({ ...preview, idx: Math.min(len - 1, preview.idx + 1), compare: undefined })
       else if (e.key === 'ArrowLeft') setPreview({ ...preview, idx: Math.max(-1, preview.idx - 1), compare: undefined })
@@ -184,7 +201,14 @@ export function EndgamesPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [preview])
+  }, [preview, history.length])
+
+  // SAN of each move in the history, for the move strip
+  const sans = useMemo(() => history.map((h, i) => {
+    if (i === 0 || !h.last) return null
+    const st = playLine(history[i - 1].fen, [h.last])[0]
+    return st ? { san: st.san, label: st.label.endsWith('...') ? '' : st.label } : null
+  }), [history])
 
   const afterFen = grade ? playLine(grade.fen_before, [grade.uci])[0]?.fen : undefined
 
@@ -236,10 +260,29 @@ export function EndgamesPage() {
             shapes={shapes} check={inCheck(pv?.fen ?? fen)} movable={pv ? undefined : movable} />
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" disabled={busy || history.length <= 1} onClick={takeBack}><Undo2 /> Take back</Button>
+          <Button variant="outline" size="icon" disabled={cursor === 0} onClick={() => { setCursor((c) => c - 1); setHint(null) }} title="Back (←)"><ChevronLeft /></Button>
+          <Button variant="outline" size="icon" disabled={atEnd} onClick={() => { setCursor((c) => c + 1); setHint(null) }} title="Forward (→)"><ChevronRight /></Button>
+          <Button variant="outline" size="sm" disabled={busy || cursor === 0} onClick={takeBack}><Undo2 /> Take back</Button>
           <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
           <Button variant="outline" size="sm" disabled={!canMove} onClick={showHint}><Lightbulb /> Hint</Button>
         </div>
+        {history.length > 1 && (
+          <div className="flex max-w-[min(100%,calc(100vh-11rem))] flex-wrap justify-center gap-x-1 gap-y-0.5 font-mono text-sm">
+            {history.map((h, i) => {
+              const m = sans[i]
+              if (!m) return null
+              return (
+                <button key={i} onClick={() => { setCursor(i); setPreview(null); setHint(null) }}
+                  title={h.grade ? (h.grade.kept ? 'kept the result' : 'lost the result') : "opponent's move"}
+                  className={cn('rounded px-1 hover:bg-accent', i === cursor && 'bg-primary/20 font-semibold',
+                    i > cursor && 'opacity-50',
+                    h.grade && (h.grade.kept ? 'text-judge-best' : 'text-judge-blunder'))}>
+                  {m.label && <span className="text-muted-foreground">{m.label}</span>}{m.san}
+                </button>
+              )
+            })}
+          </div>
+        )}
         {preview && (
           <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-sm">
             Showing: <b>{preview.title}</b> — ← → to step
@@ -268,7 +311,9 @@ export function EndgamesPage() {
             <span className="text-muted-foreground">{yourMoves}{drill?.goal === 'draw' ? ` / ${drill.hold}` : ''}</span>
             {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
             <span className="ml-auto text-xs text-muted-foreground">
-              {state === 'solved' ? 'Solved' : state === 'failed' ? 'Result lost' : canMove ? 'Your move' : mistakeOpen ? 'Take back?' : 'Opponent…'}
+              {state === 'solved' ? 'Solved' : state === 'failed' ? 'Game over: press ← to go back'
+                : canMove ? (atEnd ? 'Your move' : 'Your move (replaces what came after)')
+                : mistakeOpen ? 'Take back?' : busy ? 'Opponent…' : '← → to step'}
             </span>
           </div>
 
@@ -322,7 +367,7 @@ export function EndgamesPage() {
                 {state === 'ongoing' && (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={takeBack}><Undo2 /> Take back and retry</Button>
-                    <Button size="sm" variant="outline" onClick={() => { setGrade(null); opponentMoves(fen) }}>Play on</Button>
+                    <Button size="sm" variant="outline" onClick={() => opponentMoves(fen, cursor)}>Play on</Button>
                   </div>
                 )}
               </div>
