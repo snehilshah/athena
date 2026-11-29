@@ -5,7 +5,6 @@ endgame mistakes. Every lesson has 5 or fewer pieces, so every move is graded ex
 from __future__ import annotations
 
 import io
-import random
 import sqlite3
 from dataclasses import asdict, dataclass
 
@@ -13,6 +12,7 @@ import chess
 import chess.pgn
 import chess.syzygy
 
+from . import features as F
 from . import tablebase as tb
 
 
@@ -130,16 +130,29 @@ def ranked_moves(board: chess.Board) -> list[tuple[chess.Move, int, int]]:
     return out
 
 
+def _pressure(board: chess.Board, m: chess.Move) -> tuple:
+    """How hard `m` makes life for the other side in a drawn position (lower = harder for them):
+    an instant draw is the worst; then fewer saving replies is better; then keeping more material."""
+    b = board.copy(stack=False)
+    b.push(m)
+    if b.is_game_over():
+        return (1, 99, 0)
+    replies = tb.move_results(b)  # results for the side now to move
+    saving = sum(1 for r in replies.values() if r >= 0)
+    return (0, saving, -F.material(b, board.turn))
+
+
 def best_reply(board: chess.Board) -> chess.Move | None:
-    """The perfect defender/attacker: best result, then fastest win or longest resistance; random among equal draws."""
+    """The perfect opponent, always the same move for the same position:
+    winning: the fastest win; losing: the longest resistance;
+    drawn: the most testing move (keeps its material, leaves you the fewest moves that hold)."""
     rm = ranked_moves(board)
     if not rm:
         return None
-    top = rm[0]
-    if top[1] == 0:
-        draws = [m for m, r, _ in rm if r == 0]
-        return random.choice(draws)
-    return top[0]
+    if rm[0][1] != 0:
+        return rm[0][0]
+    draws = [m for m, r, _ in rm if r == 0]
+    return min(draws, key=lambda m: (_pressure(board, m), m.uci()))
 
 
 # ---------------------------------------------------------------- explaining a verdict

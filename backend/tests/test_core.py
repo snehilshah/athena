@@ -132,3 +132,27 @@ def test_endgame_only_move_grading():
     bad = grade(b, b.parse_san("Kd7"))
     assert good["kept"] and good["only_move"]
     assert not bad["kept"] and bad["after"] == "loss" and bad["keepers"] == ["Kf7"]
+
+
+@pytest.mark.skipif(tb.wdl(chess.Board("8/8/8/4k3/8/8/8/R3K3 w - - 0 1")) is None, reason="no tablebases")
+def test_endgame_opponent_is_deterministic_and_never_gifts_material():
+    """In a drawn lesson the opponent must play the most testing move, the same one every time,
+    and never hand over its pawn while it has other moves."""
+    import random
+
+    from athena.endgames import best_reply
+
+    rng = random.Random(7)
+    for _ in range(60):
+        b = chess.Board("8/4k3/8/4PK2/8/8/8/8 b - - 0 1")
+        for _ in range(8):
+            keep = [m for m, r in tb.move_results(b).items() if r >= 0]
+            if not keep or b.is_game_over():
+                break
+            b.push(rng.choice(keep))
+            if b.is_game_over():
+                break
+            first, second = best_reply(b), best_reply(b)
+            assert first == second
+            b.push(first)
+            assert b.pieces(chess.PAWN, chess.WHITE), "opponent gave away its pawn"
