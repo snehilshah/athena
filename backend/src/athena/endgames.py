@@ -32,63 +32,43 @@ LESSONS: list[Lesson] = [
     # ---- king and pawn
     Lesson("kp-king6", "King and pawn", "King in front, on the 6th rank", "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
            "white", "win",
-           "With your king on the 6th rank directly in front of its pawn, it's a win no matter who moves "
-           "(except with a rook pawn). Keep your king ahead of the pawn, step to the side when the enemy king "
-           "blocks, and push only when the pawn's next square is safe."),
+           "King on the 6th, in front of the pawn: always a win.\nKeep your king ahead of the pawn.\nPush only when the next square is safe."),
     Lesson("kp-opposition", "King and pawn", "Use the opposition", "8/8/4k3/8/4K3/4P3/8/8 b - - 0 1",
            "white", "win",
-           "The opposition: kings facing each other with one square between, and the OTHER side to move. Whoever "
-           "has to move must give way. Here Black moves first, so you have the opposition: keep it, let the "
-           "enemy king step aside, and walk your king forward before the pawn."),
+           "Opposition: kings face each other, one square apart. The side to move must give way.\nYou have it now. Keep it.\nWalk your king forward before the pawn."),
     Lesson("kp-defend-kf7", "King and pawn", "Defend by taking the opposition", "8/4k3/8/4PK2/8/8/8/8 b - - 0 1",
            "black", "draw",
-           "As the defender, stand in front of the pawn and take the opposition whenever the attacking king comes "
-           "close. Here only one move holds: find the square that faces the white king.", hold=10),
+           "Defend from in front of the pawn.\nFace the white king (opposition) when it comes close.\nOnly one move holds.", hold=10),
     Lesson("kp-defend-first", "King and pawn", "Hold the draw when White moves first", "8/8/4k3/8/4K3/4P3/8/8 w - - 0 1",
            "black", "draw",
-           "The same position as 'Use the opposition', but now White moves first, which hands the opposition to you. "
-           "Answer each white king move by keeping the kings facing each other, or by staying in front of the pawn.",
+           "Now White moves first, so the opposition is yours.\nAnswer each king move by facing the white king.\nOr stay in front of the pawn.",
            hold=10),
     Lesson("kp-square", "King and pawn", "The square of the pawn", "7k/8/8/p7/8/8/8/5K2 w - - 0 1",
            "white", "draw",
-           "Can your king catch a passed pawn on its own? Draw a square from the pawn to its promotion rank. If your "
-           "king can step inside that square on its move, it catches the pawn. Step into the square now.", hold=6),
+           "Can your king catch the pawn?\nImagine a square from the pawn to its last rank.\nStep inside it and you catch the pawn.", hold=6),
     Lesson("kp-key-squares", "King and pawn", "Reach a key square", "8/8/8/3k4/8/3K4/3P4/8 b - - 0 1",
            "white", "win",
-           "Each pawn has 'key squares' (for a pawn on its 2nd–4th rank: the three squares two ranks in front of it). "
-           "If your king reaches one, the pawn queens. Black moves first here: answer with the opposition and aim "
-           "for those squares instead of pushing the pawn early."),
+           "Get your king two squares in front of the pawn: then it queens.\nDon't push the pawn early.\nUse the opposition to get there."),
     # ---- queen and rook
     Lesson("q-vs-pawn", "Queen and rook", "Queen against a pawn on the 7th", "7K/8/8/8/8/8/2kp4/Q7 w - - 0 1",
            "white", "win",
-           "Against a centre or knight pawn on the 7th, check and pin until the enemy king has to stand in front "
-           "of its own pawn. Each time it does, you gain a tempo to bring your king one step closer. Only two "
-           "first moves keep the win."),
+           "Check, check, check until their king blocks its own pawn.\nEach time, bring your king one step closer.\nOnly two first moves win."),
     Lesson("r-lucena", "Queen and rook", "Lucena: build a bridge", "1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1",
            "white", "win",
-           "The most important rook ending. Your pawn is on the 7th and your king is stuck in front of it. Use your "
-           "rook to push the enemy king one file further away, bring the rook to the 4th rank, then walk the king "
-           "out: when the checks come, your rook blocks them (the 'bridge')."),
+           "Your pawn is on the 7th, your king in front of it.\nRook pushes their king one file away.\nRook to the 4th rank, then king walks out. The rook blocks the checks."),
     Lesson("r-philidor", "Queen and rook", "Philidor: the 3rd-rank defence", "4k3/R7/8/4PK2/8/8/8/1r6 b - - 0 1",
            "black", "draw",
-           "The key rook defence. Keep your king in front of the pawn and put your rook on your 3rd rank (here the "
-           "6th), so the white king can't come forward. Once the pawn advances to that rank, swing your rook behind "
-           "the white king and check from far away.", hold=12),
+           "King in front of the pawn.\nRook on your 3rd rank (here the 6th): their king can't come up.\nWhen the pawn reaches it, check from behind, from far away.", hold=12),
     # ---- basic mates
     Lesson("m-kqk", "Basic mates", "Queen mate", "8/8/8/4k3/8/8/8/3QK3 w - - 0 1", "white", "win",
-           "Use the queen to shrink the enemy king's box (a knight's move away is a good distance), push it to the "
-           "edge, then bring your king close and mate. Watch out for stalemate: always leave the king a square "
-           "until you deliver mate."),
+           "Shrink their king's box with the queen.\nBring your king close, then mate.\nAlways leave them a square, or it's stalemate (a draw)."),
     Lesson("m-krk", "Basic mates", "Rook mate", "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "white", "win",
-           "The rook cuts the king off along a rank or file; your king walks up to face the enemy king (opposition), "
-           "then the rook checks along the edge. When the kings aren't facing, make a waiting rook move."),
+           "Rook cuts their king off.\nYour king walks up to face theirs, then the rook checks on the edge.\nKings not facing? Make a waiting rook move."),
     Lesson("m-kbbk", "Basic mates", "Two-bishop mate", "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1", "white", "win",
-           "Two bishops side by side form a wall the king can't cross. Push it to the edge and then into a corner, "
-           "with your king helping. Beware of stalemate in the corner."),
+           "Two bishops side by side make a wall.\nPush the king to the edge, then a corner.\nWatch out for stalemate."),
     Lesson("m-kbnk", "Basic mates", "Bishop and knight mate (advanced)", "8/8/8/4k3/8/8/8/2B1KN2 w - - 0 1",
            "white", "win",
-           "The hardest basic mate: you can only mate in a corner of your bishop's colour. Drive the king to the edge, "
-           "then use the 'W manoeuvre' with the knight to herd it to the right corner. It takes up to 33 moves."),
+           "The hardest mate: only in a corner of your bishop's colour.\nPush the king to the edge.\nThen walk it to the right corner with the knight."),
 ]
 
 BY_ID = {l.id: l for l in LESSONS}

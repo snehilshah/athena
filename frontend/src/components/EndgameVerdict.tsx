@@ -1,10 +1,11 @@
-import { CheckCircle2, ChevronDown, CircleX, Eye } from 'lucide-react'
+import { ChevronDown, Eye } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { EgGrade } from '@/api'
 import { playLine } from '@/chess'
 import { LineChips, type Preview } from '@/components/LineChips'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { MoveMark, markOf } from '@/components/MoveMark'
 
 const WORD: Record<string, string> = { win: 'a win', draw: 'a draw', loss: 'a loss' }
 
@@ -37,22 +38,20 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
   const name = <>{who ? `${who} ` : ''}<b className="font-mono">{grade.san}</b></>
 
   if (grade.kept) {
+    const mark = markOf(grade)
     return (
       <div className="space-y-2 text-sm">
-        <div className="flex gap-2">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-judge-best" />
+        <div className="flex items-center gap-2">
+          <MoveMark grade={grade} className="size-4" />
           <span>
-            {grade.before === 'loss' ? <>The position was already lost; {name} doesn't change that.</>
-              : <>{name} keeps {WORD[grade.before]}.</>}
-            {grade.only_move && <> <b className="text-judge-only">The only move that does!</b></>}
-            {grade.answer_reasons.map((r, i) => <span key={i} className="mt-1 block text-muted-foreground">{r}</span>)}
+            {mark === 'lost' ? <>Already lost. {name} doesn't change that.</>
+              : mark === 'only' ? <>{name} is the only move that keeps {WORD[grade.before]}!</>
+              : mark === 'fastest' ? <>{name} is the fastest win.</>
+              : grade.before === 'win' ? <>{name} keeps the win, but there's a faster one.</>
+              : <>{name} holds the draw.</>}
           </span>
         </div>
-        {!grade.only_move && grade.best_san && grade.best_san !== grade.san && grade.before === 'win' && (
-          <Spoiler id={id} label="Was there a faster way?">
-            <p><span className="font-mono">{grade.best_san}</span> wins fastest against perfect defence.</p>
-          </Spoiler>
-        )}
+        {grade.answer_reasons.map((r, i) => <p key={i} className="pl-6 text-muted-foreground">{r}</p>)}
         {actions}
       </div>
     )
@@ -61,7 +60,7 @@ export function EndgameVerdict({ grade, who, opponent, preview, onPreview, actio
   return (
     <div className="space-y-3 text-sm">
       <div className="flex gap-2">
-        <CircleX className="mt-0.5 size-4 shrink-0 text-judge-blunder" />
+        <MoveMark grade={grade} className="mt-0.5 size-4" />
         <span>{name} turns {WORD[grade.before]} into {WORD[grade.after ?? 'loss']}.</span>
       </div>
 

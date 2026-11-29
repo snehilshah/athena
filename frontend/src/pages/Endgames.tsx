@@ -9,6 +9,7 @@ import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from 
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
 import { EndgameVerdict, Spoiler } from '@/components/EndgameVerdict'
+import { MarkLegend, MoveMark } from '@/components/MoveMark'
 import { EngineLines, MoveStrip, PanelBody, PanelFooter, PanelSection, SidePanel } from '@/components/SidePanel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Preview } from '@/components/LineChips'
@@ -52,8 +53,7 @@ function fromMistake(m: EndgameMistake): Drill {
   return {
     key: `mine:${m.game_id}`, title: `vs ${m.opponent}, move ${m.label.replace(/\.+$/, '')}`,
     subtitle: 'From your games', fen: m.fen, you: m.you, goal: m.goal,
-    idea: `In the game you played ${m.label}${m.played}, which turned ${RESULT_WORD[m.from]} into ${RESULT_WORD[m.to]}. ` +
-      'Find the move that keeps it.',
+    idea: `In your game, ${m.label}${m.played} turned ${RESULT_WORD[m.from]} into ${RESULT_WORD[m.to]}.\nFind the move that keeps it.`,
     answer: `${m.keepers.length === 1 ? 'The only move' : 'Moves'} that kept ${RESULT_WORD[m.from]}: ${m.keepers.join(', ')}.`,
     hold: 8,
   }
@@ -361,10 +361,10 @@ export function EndgamesPage() {
         const label = st.label.endsWith('...') && i > 1 ? '' : st.label
         return (
           <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-            title={h.grade ? (h.grade.kept ? 'kept the result' : 'lost the result') : "opponent's move"}
-            className={cn('shrink-0 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
-              h.grade && (h.grade.kept ? 'text-judge-best' : 'text-judge-blunder'))}>
+            className={cn('inline-flex shrink-0 items-center gap-0.5 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold',
+              i > at && 'opacity-50')}>
             {label && <span className="text-muted-foreground">{label}</span>}{st.san}
+            {h.grade && <MoveMark grade={h.grade} />}
           </button>
         )
       })}
@@ -520,7 +520,7 @@ export function EndgamesPage() {
               <PanelBody>
                 {drill && (
                   <div className="space-y-2 rounded-md bg-muted/40 p-3">
-                    <p className="text-sm leading-relaxed text-muted-foreground">{drill.idea}</p>
+                    <ul className="space-y-1 text-sm">{drill.idea.split('\n').map((t, i) => <li key={i}>{t}</li>)}</ul>
                     {drill.answer && <Spoiler id={drill.key} label="Show the answer"><p>{drill.answer}</p></Spoiler>}
                   </div>
                 )}
@@ -544,13 +544,9 @@ export function EndgamesPage() {
                     {grade && drill ? (
                       <EndgameVerdict grade={grade} opponent={SIDE_NAME(other(drill.you))} preview={preview} onPreview={setPreview} />
                     ) : drill && (
-                      <>
-                        <p className="text-xs text-muted-foreground">
-                          Every move is checked against the tablebase, an exact database of all positions with 5 or fewer
-                          pieces. The opponent always plays its best move.
-                        </p>
-                      </>
+                      <p className="text-sm text-muted-foreground">The computer plays perfectly. Your move.</p>
                     )}
+                    {drill && <div className="border-t pt-2"><MarkLegend /></div>}
                   </>
                 )}
               </PanelBody>
