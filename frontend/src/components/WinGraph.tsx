@@ -32,7 +32,7 @@ export function WinGraph({ curve, moves, ply, perspective, onSelect }: Props) {
     <div className="relative h-full overflow-hidden rounded-md" title="Your winning chances">
       {hm && (
         <span className="pointer-events-none absolute top-1 right-2 rounded bg-background/80 px-1 font-mono text-xs">
-          {hm.label}<Fig san={hm.san} /> · {val(hover!).toFixed(0)}%
+          {hm.label}<Fig san={hm.san} side={hm.color} /> · {val(hover!).toFixed(0)}%
         </span>
       )}
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full cursor-pointer"

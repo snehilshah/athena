@@ -292,7 +292,7 @@ export function OpeningsPage() {
               <button key={i} onClick={() => setView(i + 1 >= path.length ? null : i + 1)}
                 ref={i === cursor - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 className={cn('shrink-0 rounded px-1 hover:bg-accent', i === cursor - 1 && 'bg-primary/20 font-semibold', i >= cursor && 'opacity-50')}>
-                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} side={s.side} />
               </button>
             ))}
           </MoveStrip>
@@ -368,7 +368,7 @@ export function OpeningsPage() {
                       {practice.graded.map((g, i) => (
                         <span key={i} className="shrink-0 rounded px-1" style={{ color: JUDGEMENT[g.exp.judgement].color }}
                           ref={i === practice.graded.length - 1 ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
-                          {g.label}<Fig san={g.san} />
+                          {g.label}<Fig san={g.san} side={g.exp.color} />
                         </span>
                       ))}
                     </MoveStrip>
@@ -405,6 +405,8 @@ export function OpeningsPage() {
 function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
   why: OpeningWhy | null; yours: boolean; white: boolean; showUsual: boolean; onPlay: (uci: string) => void; onShow: (ucis: string[]) => void
 }) {
+  const me = white ? 'white' as const : 'black' as const
+  const them = white ? 'black' as const : 'white' as const
   if (!why) {
     return <div className="flex h-16 items-center gap-2 rounded-md bg-muted/40 px-3 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Best move…</div>
   }
@@ -414,10 +416,10 @@ function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
       <div className="flex items-center gap-2">
         <Zap className="size-4 text-judge-best" />
         <span>{yours ? 'Best move' : 'Their best move'}:</span>
-        <button className="rounded px-1 font-mono font-semibold text-judge-best hover:bg-accent" onClick={() => onPlay(why.best!.uci)}><Fig san={why.best.san} /></button>
+        <button className="rounded px-1 font-mono font-semibold text-judge-best hover:bg-accent" onClick={() => onPlay(why.best!.uci)}><Fig san={why.best.san} side={me} /></button>
       </div>
       {why.best.why.length > 0 && (
-        <ul className="space-y-0.5 pl-6 text-muted-foreground">{why.best.why.map((r, i) => <li key={i}><FigText text={r} /></li>)}</ul>
+        <ul className="space-y-0.5 pl-6 text-muted-foreground">{why.best.why.map((r, i) => <li key={i}><FigText text={r} side={me} /></li>)}</ul>
       )}
       {why.best.what_if.length > 0 && (
         <div className="space-y-2 border-t pt-2">
@@ -429,12 +431,12 @@ function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
                 onClick={() => onShow([why.best!.uci, w.reply_uci, ...w.line])}
                 className="block w-full space-y-0.5 rounded-md px-2 py-1 text-left hover:bg-accent">
                 <div>
-                  <b className="font-mono">{white ? '…' : ''}<Fig san={w.reply} /></b>
-                  {w.does && <span className="text-muted-foreground"> <FigText text={lower(w.does).replace(/\.$/, '')} /></span>}
+                  <b className="font-mono">{white ? '…' : ''}<Fig san={w.reply} side={them} /></b>
+                  {w.does && <span className="text-muted-foreground"> <FigText text={lower(w.does).replace(/\.$/, '')} side={them} /></span>}
                 </div>
                 <div className="flex gap-1.5">
                   <span className={w.ok ? 'text-judge-best' : 'text-judge-mistake'}>→</span>
-                  <span><b className="font-mono"><Fig san={w.answer} /></b>{w.why.length > 0 && <span className="text-muted-foreground"> <FigText text={w.why.map((t) => lower(t).replace(/\.$/, '')).join(' and ')} /></span>}</span>
+                  <span><b className="font-mono"><Fig san={w.answer} side={me} /></b>{w.why.length > 0 && <span className="text-muted-foreground"> <FigText text={w.why.map((t) => lower(t).replace(/\.$/, '')).join(' and ')} side={me} /></span>}</span>
                 </div>
               </button>
             )
@@ -444,12 +446,12 @@ function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
       {showUsual && why.usual && why.usual.loss >= 3 && (
         <div className="flex items-start gap-2 border-t pt-2">
           <CircleX className="mt-0.5 size-4 shrink-0 text-judge-mistake" />
-          <span>You usually play <b className="font-mono"><Fig san={why.usual.san} /></b>{why.usual.why[0] ? <>. {why.usual.why[0]}</> : '. It\'s weaker.'}</span>
+          <span>You usually play <b className="font-mono"><Fig san={why.usual.san} side={me} /></b>{why.usual.why[0] ? <>. {why.usual.why[0]}</> : '. It\'s weaker.'}</span>
         </div>
       )}
       {showUsual && why.usual && why.usual.loss < 3 && (
         <div className="flex items-center gap-2 border-t pt-2">
-          <CheckCircle2 className="size-4 text-judge-best" /> <span>Your usual <b className="font-mono"><Fig san={why.usual.san} /></b> is fine too.</span>
+          <CheckCircle2 className="size-4 text-judge-best" /> <span>Your usual <b className="font-mono"><Fig san={why.usual.san} side={me} /></b> is fine too.</span>
         </div>
       )}
     </div>
@@ -481,7 +483,7 @@ function PracticeVerdict({ g }: { g: Graded }) {
     <div className="space-y-1 rounded-md bg-muted/40 p-3 text-sm">
       <div className="flex items-center gap-2">
         {bad ? <CircleX className="size-4" style={{ color: j.color }} /> : <CheckCircle2 className="size-4" style={{ color: j.color }} />}
-        <span><b className="font-mono">{g.label}<Fig san={g.san} /></b> <span style={{ color: j.color }}>{j.label.toLowerCase()}</span></span>
+        <span><b className="font-mono">{g.label}<Fig san={g.san} side={g.exp.color} /></b> <span style={{ color: j.color }}>{j.label.toLowerCase()}</span></span>
       </div>
       {bad && g.exp.best && <div>Better: <b className="font-mono text-judge-best">{g.exp.best}</b></div>}
       {bad && why && <div className="text-muted-foreground">{why}</div>}

@@ -104,7 +104,7 @@ export function ExplorePage() {
     const ctl = new AbortController()
     const t = setTimeout(() => {
       setExplaining(true)
-      api.explain(prevFen, uci, ctl.signal)
+      api.explain(prevFen, uci, ctl.signal, true)
         .then((e) => { explainCache.current.set(key, e); setExplanation(e) })
         .catch((e) => { if (e.name !== 'AbortError') toast.error(e.message) })
         .finally(() => setExplaining(false))
@@ -251,7 +251,7 @@ export function ExplorePage() {
                 ref={i + 1 === cursor ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
                 className={cn('shrink-0 rounded px-1 hover:bg-accent', i + 1 === cursor && 'bg-primary/20 font-semibold',
                   i + 1 > cursor && 'text-muted-foreground')}>
-                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} side={s.side} />
               </button>
             ))}
           </MoveStrip>

@@ -34,13 +34,13 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
         <Badge style={{ background: m.found_only_move ? 'var(--judge-only)' : j.color }} className="text-background">
           {m.found_only_move ? 'Only move!' : j.label}
         </Badge>
-        <span className="font-mono text-lg font-semibold">{m.label}<Fig san={m.san} /></span>
-        {you && <span className="text-xs text-muted-foreground">{mine ? 'your move' : "opponent's move"}</span>}
+        <span className="font-mono text-lg font-semibold">{m.label}<Fig san={m.san} side={m.color} /></span>
+        <span className="text-xs text-muted-foreground">{you ? (mine ? 'your move' : "opponent's move") : m.color === 'white' ? "White's move" : "Black's move"}</span>
       </div>
 
       <ul className="space-y-2 text-sm leading-relaxed">
         {m.reasons.map((r, i) => (
-          <li key={i} className="flex gap-2"><span className="text-primary">•</span><span><FigText text={r} /></span></li>
+          <li key={i} className="flex gap-2"><span className="text-primary">•</span><span><FigText text={r} side={m.color} /></span></li>
         ))}
       </ul>
 
@@ -48,8 +48,8 @@ export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyTex
         <Button variant="outline" size="sm" className="h-auto w-full justify-start py-1.5 whitespace-normal"
           onClick={() => onPreview({ title: 'Before the move', base: m.fen_before, ucis: [], idx: -1,
             compare: { played: m.uci, best: m.best_pv[0] } })}>
-          Show the position before — <span className="text-judge-blunder"><Fig san={m.san} /></span> vs best{' '}
-          <span className="text-judge-best"><Fig san={m.best} /></span>
+          Show the position before — <span className="text-judge-blunder"><Fig san={m.san} side={m.color} /></span> vs best{' '}
+          <span className="text-judge-best"><Fig san={m.best} side={m.color} /></span>
         </Button>
       )}
 

@@ -71,7 +71,7 @@ export function EngineLines({ fen, lines, rows, onPlay, evalText = (e) => e, pla
               {steps.map((s, j) => (
                 <button key={j} onClick={() => onPlay?.(l.uci.slice(0, j + 1))} title="Play up to this move"
                   className={cn('shrink-0 rounded px-0.5 hover:bg-accent', j === 0 && 'font-semibold text-primary')}>
-                  {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} />
+                  {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} side={s.side} />
                 </button>
               ))}
             </div>

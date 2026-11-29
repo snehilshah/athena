@@ -348,7 +348,7 @@ export function TacticsPage() {
           <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
             className={cn('shrink-0 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold', i > at && 'opacity-50',
               h.mark && MARK_CLASS[h.mark])}>
-            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} />
+            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} side={st.side} />
           </button>
         )
       })}
@@ -568,7 +568,7 @@ function Progressline({ history, upto }: { history: Entry[]; upto: number }) {
           <span key={i} className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-xs',
             ok ? 'text-judge-best' : h.mark === 'shown' ? 'text-primary' : h.mark === 'alt' ? 'text-judge-inaccuracy' : 'text-judge-blunder')}>
             {ok ? <CheckCircle2 className="size-3" /> : h.mark === 'shown' ? <Eye className="size-3" /> : <CircleX className="size-3" />}
-            {st?.label}<Fig san={st?.san ?? ""} />
+            {st?.label}<Fig san={st?.san ?? ""} side={st?.side} />
           </span>
         )
       })}

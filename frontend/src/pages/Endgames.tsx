@@ -368,7 +368,7 @@ export function EndgamesPage() {
           <button key={i} onClick={() => jump(i)} ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
             className={cn('inline-flex shrink-0 items-center gap-0.5 rounded px-1 hover:bg-accent', i === at && 'bg-primary/20 font-semibold',
               i > at && 'opacity-50')}>
-            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} />
+            {label && <span className="text-muted-foreground">{label}</span>}<Fig san={st.san} side={st.side} />
             {h.grade && <MoveMark grade={h.grade} />}
           </button>
         )
@@ -584,7 +584,7 @@ export function EndgamesPage() {
                           <button key={m.uci} onClick={() => sbMove(m.uci)}
                             className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs hover:bg-accent',
                               r === 'win' ? 'text-judge-best' : r === 'loss' ? 'text-judge-blunder' : '')}>
-                            <Fig san={m.san} />
+                            <Fig san={m.san} side={sbTurn} />
                           </button>
                         ))}
                       </div>

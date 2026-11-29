@@ -252,6 +252,7 @@ export const api = {
   aiBrief: () => call<{ markdown: string }>('/api/ai/brief'),
   next: (fen: string, signal?: AbortSignal) =>
     call<NextInfo>('/api/position/next', { method: 'POST', body: JSON.stringify({ fen }), signal }),
-  explain: (fen: string, uci: string, signal?: AbortSignal) =>
-    call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
+  /** `names`: say "White"/"Black" instead of "you" (a free board where you play both sides). */
+  explain: (fen: string, uci: string, signal?: AbortSignal, names = false) =>
+    call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci, names }), signal }),
 }

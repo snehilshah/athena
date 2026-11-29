@@ -7,6 +7,7 @@ export interface LineStep {
   label: string // "12." / "12..." shown before White moves or the first move
   uci: string
   fen: string // position after this move
+  side: 'white' | 'black' // who played it
 }
 
 export function uciToMove(uci: string) {
@@ -30,7 +31,7 @@ export function playLine(fen: string, ucis: string[]): LineStep[] {
     } catch {
       break
     }
-    out.push({ san: m.san, label: white ? `${num}.` : out.length === 0 ? `${num}...` : '', uci: u, fen: c.fen() })
+    out.push({ san: m.san, label: white ? `${num}.` : out.length === 0 ? `${num}...` : '', uci: u, fen: c.fen(), side: white ? 'white' : 'black' })
   }
   return out
 }

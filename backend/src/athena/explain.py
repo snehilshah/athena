@@ -63,6 +63,22 @@ class Explanation:
 
 # ---------------------------------------------------------------- helpers
 
+def third_person(text: str, me: chess.Color) -> str:
+    """Rewrite 'you/your' (the side that moved) as 'White'/'Black', for boards where you play both sides."""
+    import re
+    s, o = ("White", "Black") if me == chess.WHITE else ("Black", "White")
+    rules = [
+        (r"\b[Yy]our opponent's\b", f"{o}'s"), (r"\b[Yy]our opponent\b", o),
+        (r"\b[Yy]ou are\b", f"{s} is"), (r"\b[Yy]ou're\b", f"{s} is"), (r"\b[Yy]ou have\b", f"{s} has"),
+        (r"\b[Yy]ou lose\b", f"{s} loses"), (r"\b[Yy]ou get\b", f"{s} gets"), (r"\b[Yy]ou need\b", f"{s} needs"),
+        (r"\byours\b", f"{s}'s"), (r"\b[Yy]our\b", f"{s}'s"), (r"\b[Yy]ou\b", s),
+    ]
+    for pat, rep in rules:
+        text = re.sub(pat, rep, text)
+    return text
+
+
+
 def line_text(board: chess.Board, pv: list[chess.Move], max_plies: int = 8) -> str:
     """'15...Nxe4 16.Bxe4 Qxe4' starting from `board`."""
     b = board.copy(stack=False)

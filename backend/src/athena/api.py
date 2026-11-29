@@ -150,6 +150,7 @@ class FenReq(BaseModel):
 class ExplainReq(BaseModel):
     fen: str      # position before the move
     uci: str
+    names: bool = False  # free board: "White"/"Black" instead of "you"
 
 
 def _board(fen: str) -> chess.Board:
@@ -307,7 +308,13 @@ def explain_endpoint(body: ExplainReq) -> dict:
     after = engine_service.analyse(after_board) if not after_board.is_game_over() else []
     ply = (board.fullmove_number - 1) * 2 + (1 if board.turn == chess.WHITE else 2)
     exp = explain_move(board, move, before, after, ply=ply)
-    return {**exp.to_dict(), "fen_before": board.fen(), "fen_after": after_board.fen(), "uci": move.uci(),
+    d = exp.to_dict()
+    if body.names:  # both sides are yours (free board): say "White"/"Black", not "you"
+        from .explain import third_person
+        for k in ("reasons", "answer_reasons", "punish_reasons"):
+            d[k] = [third_person(r, board.turn) for r in d[k]]
+        d["headline"] = third_person(d["headline"], board.turn) if d.get("headline") else d.get("headline")
+    return {**d, "fen_before": board.fen(), "fen_after": after_board.fen(), "uci": move.uci(),
             "label": f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}...",
             "ply": ply}
 
