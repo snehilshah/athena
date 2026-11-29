@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { WhatNow } from '@/components/WhatNow'
 import { reviewBadge } from '@/components/MoveBadge'
 import { useBoardStyle } from '@/lib/boardStyle'
 import { Fig } from '@/components/San'
@@ -37,7 +38,8 @@ export function ExplorePage() {
   })
   const [moves, setMoves] = useState<string[]>(() => (params.get('moves') ?? '').split(',').filter(Boolean))
   const [cursor, setCursor] = useState(() => Number(params.get('ply') ?? moves.length))
-  const [orientation, setOrientation] = useState<'white' | 'black'>(() => sideToMove(startFen))
+  // which side is at the bottom survives a refresh (URL ?side=)
+  const [orientation, setOrientation] = useState<'white' | 'black'>(() => (params.get('side') === 'black' ? 'black' : params.get('side') === 'white' ? 'white' : null) ?? sideToMove(startFen))
   const [engineOn, setEngineOn] = useState(true)
   const [arrows, setArrows] = useState(true)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -63,8 +65,9 @@ export function ExplorePage() {
     if (startFen !== START_FEN) p.fen = startFen
     if (moves.length) p.moves = moves.join(',')
     if (cursor !== moves.length) p.ply = String(cursor)
+    if (orientation !== sideToMove(startFen)) p.side = orientation
     replaceQuery(p)
-  }, [startFen, moves, cursor])
+  }, [startFen, moves, cursor, orientation])
 
   // live engine for the current position (debounced, stale requests cancelled)
   useEffect(() => {
@@ -274,6 +277,7 @@ export function ExplorePage() {
             ) : (
               <Explanation m={explanation} you={null} preview={preview} onPreview={setPreview} emptyText="" />
             )}
+            {engineOn && <WhatNow fen={fen} onPlay={play} onPreview={setPreview} />}
           </PanelBody>
         </SidePanel>
       </div>

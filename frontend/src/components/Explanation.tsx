@@ -22,7 +22,8 @@ interface Props {
 /** Why the eval changed on the selected move. Every sentence comes from engine lines + code-checked facts. */
 export function Explanation({ m, you, preview, onPreview, onTryInstead, emptyText }: Props) {
   if (!m) {
-    return <p className="p-4 text-sm text-muted-foreground">{emptyText ?? 'Step to a move (→) to see why it was good or bad.'}</p>
+    const text = emptyText ?? 'Step to a move (→) to see why it was good or bad.'
+    return text ? <p className="p-4 text-sm text-muted-foreground">{text}</p> : null
   }
   const j = JUDGEMENT[m.judgement]
   const mine = you === null || m.color === you

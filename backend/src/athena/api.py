@@ -422,13 +422,57 @@ def _what_if(after: chess.Board, me: chess.Color, limit: int = 3) -> list[dict]:
             continue
         ans = lines[0]
         good = ans.cp >= -50  # from our side (we're to move): still fine for us
+        why = what_move_does(b2, ans.move, me)
+        if b2.is_capture(ans.move) and ans.move.to_square == m.to_square:
+            # just taking back what they took: say so, not "wins a piece"
+            why = ["Takes back."] + [w for w in why if not w.startswith(("Wins", "Trades"))]
+        why = why[:2]
         out.append({
             "reply": san, "reply_uci": m.uci(), "does": does[0] if does else None,
             "answer": b2.san(ans.move), "answer_uci": ans.move.uci(),
-            "why": what_move_does(b2, ans.move, me)[:2],
+            "why": why,
             "line": [x.uci() for x in ans.pv[:6]], "ok": good,
             "eval": format_cp(ans.cp if b2.turn == chess.WHITE else -ans.cp),
         })
+    return out
+
+
+class FenOnly(BaseModel):
+    fen: str
+
+
+@app.post("/api/position/next")
+def position_next(body: FenOnly) -> dict:
+    """What now, for the side to move: dangers, chances, the best move and why, and how replies to it are met."""
+    from . import features as F
+    from .explain import what_move_does
+    try:
+        board = chess.Board(body.fen)
+    except ValueError as ex:
+        raise HTTPException(400, "Bad FEN") from ex
+    me = board.turn
+    side, other = ("White", "Black") if me == chess.WHITE else ("Black", "White")
+    out: dict = {"turn": side.lower(), "check": board.is_check(), "over": board.is_game_over(),
+                 "dangers": [], "chances": [], "best": None, "also": []}
+    if board.is_game_over():
+        return out
+    if not board.is_check():
+        for t in F.threats(board, not me)[:2]:
+            out["dangers"].append(f"{other} threatens {t.text(board)}.")
+    for t in F.threats(board, me)[:2]:
+        if t.mate:
+            out["chances"].append(f"Checkmate: {t.san}!")
+        else:
+            out["chances"].append(f"You can win the {F.describe(board, t.move.to_square)} ({t.san}).")
+    lines = _engine_lines(board)
+    if lines:
+        best = lines[0].move
+        after = board.copy(stack=False)
+        after.push(best)
+        out["best"] = {"san": board.san(best), "uci": best.uci(), "why": what_move_does(board, best, me)[:3],
+                       "line": [m.uci() for m in lines[0].pv[:8]],
+                       "what_if": _what_if(after, me) if not after.is_game_over() else []}
+        out["also"] = [{"san": board.san(l.move), "uci": l.move.uci()} for l in lines[1:3] if lines[0].win - l.win <= 5]
     return out
 
 

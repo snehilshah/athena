@@ -21,6 +21,7 @@ import { replaceQuery } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useScreen } from '@/lib/ai'
 import { BoardStage, PreviewNotice } from '@/components/BoardStage'
+import { WhatNow } from '@/components/WhatNow'
 import { useBoardStyle } from '@/lib/boardStyle'
 import { PanelBody, PanelSection, SidePanel } from '@/components/SidePanel'
 
@@ -60,7 +61,9 @@ export function ReviewPage() {
       setGame(g)
       setPreview(null)
       setPly(startPly)
-      setOrientation(g.you ?? 'white')
+      // keep a flipped board on refresh (URL ?side=; read live, the router's copy can be stale), else your side at the bottom
+      const side = new URLSearchParams(window.location.search).get('side')
+      setOrientation(side === 'white' || side === 'black' ? side : g.you ?? 'white')
       setTab(g.review && !startPly ? 'summary' : 'move')
     }).catch(() => toast.error('Game not found'))
     return () => { cancelled = true }
@@ -69,8 +72,8 @@ export function ReviewPage() {
 
   // keep ?ply= in the URL so any move can be linked to
   useEffect(() => {
-    if (game) replaceQuery(ply ? { ply: String(ply) } : {})
-  }, [game, ply])
+    if (game) replaceQuery({ ...(ply ? { ply: String(ply) } : {}), ...(orientation !== (game.you ?? 'white') ? { side: orientation } : {}) })
+  }, [game, ply, orientation])
 
   const openGame = (id: string) => navigate(`/review/${encodeURIComponent(id)}`)
 
@@ -251,6 +254,9 @@ export function ReviewPage() {
                     <PanelBody className="p-0">
                       <Explanation m={current} you={review.user_color} preview={preview} onPreview={setPreview}
                         onTryInstead={current ? () => navigate(`/explore?fen=${encodeURIComponent(current.fen_before)}`) : undefined} />
+                      {/* what now, from the game position on the board (the best move is shown as a preview) */}
+                      <WhatNow fen={ply === 0 ? game.start_fen : game.moves[ply - 1].fen_after} onPreview={setPreview}
+                        onPlay={(uci) => setPreview({ title: 'Best move', base: ply === 0 ? game.start_fen : game.moves[ply - 1].fen_after, ucis: [uci], idx: 0 })} />
                     </PanelBody>
                   </TabsContent>
                   <TabsContent value="summary" className="flex min-h-0 flex-1 flex-col">

@@ -127,6 +127,13 @@ export interface WhatIf {
   answer: string; answer_uci: string; why: string[]; line: string[]; ok: boolean; eval: string
 }
 
+/** What now, for the side to move. */
+export interface NextInfo {
+  turn: Side; check: boolean; over: boolean; dangers: string[]; chances: string[]
+  best: { san: string; uci: string; why: string[]; line: string[]; what_if: WhatIf[] } | null
+  also: { san: string; uci: string }[]
+}
+
 export interface OpeningWhy {
   best: { san: string; uci: string; why: string[]; what_if: WhatIf[] } | null
   usual: { san: string; uci: string; loss: number; why: string[] } | null
@@ -243,6 +250,8 @@ export const api = {
     '/api/tactics/result', { method: 'POST', body: JSON.stringify({ id, solved }) }),
   setScreen: (ctx: ScreenCtx) => call<{ ok: boolean }>('/api/ai/context', { method: 'POST', body: JSON.stringify(ctx) }),
   aiBrief: () => call<{ markdown: string }>('/api/ai/brief'),
+  next: (fen: string, signal?: AbortSignal) =>
+    call<NextInfo>('/api/position/next', { method: 'POST', body: JSON.stringify({ fen }), signal }),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>
     call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
 }

@@ -60,7 +60,7 @@ export function OpeningsPage() {
   const [node, setNode] = useState<OpeningNode | null>(null)
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState('moves')
-  const [orientation, setOrientation] = useState<Side>(color)
+  const [orientation, setOrientation] = useState<Side>(() => (params.get('side') === 'black' ? 'black' : params.get('side') === 'white' ? 'white' : null) ?? color)
   const [rating, setRating] = useState(1100)
   const [practice, setPractice] = useState<Practice | null>(null)
   const [thinking, setThinking] = useState(false)
@@ -86,7 +86,9 @@ export function OpeningsPage() {
   useScreen({ page: 'openings', title: `My ${color} openings${node?.opening ? `: ${node.opening.name}` : ''}`, fen,
     moves: shown, you: color, notes: node?.insights ?? [], spoiler_free: !!practice && !practice.done })
 
-  useEffect(() => { replaceQuery({ color, ...(shown.length ? { moves: shown.join(',') } : {}) }) }, [color, shown])
+  useEffect(() => {
+    replaceQuery({ color, ...(shown.length ? { moves: shown.join(',') } : {}), ...(orientation !== color ? { side: orientation } : {}) })
+  }, [color, shown, orientation])
 
   const choose = (c: Side, moves: string[]) => {
     if (practice && !practice.done) return
