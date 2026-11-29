@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn, replaceQuery } from '@/lib/utils'
+import { useScreen } from '@/lib/ai'
 
 /**
  * Explore: a free board. Play any move (or click an engine line) and get a live eval plus
@@ -48,6 +49,8 @@ export function ExplorePage() {
   const steps = useMemo(() => playLine(startFen, moves), [startFen, moves])
   const fen = cursor === 0 ? startFen : steps[cursor - 1]?.fen ?? startFen
   const prevFen = cursor <= 1 ? startFen : steps[cursor - 2].fen
+
+  useScreen({ page: 'explore', title: 'Free exploration', fen, start_fen: startFen, moves: moves.slice(0, cursor), you: orientation })
 
   // keep the URL shareable
   useEffect(() => {

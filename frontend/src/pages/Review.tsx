@@ -18,6 +18,7 @@ import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { replaceQuery } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useScreen } from '@/lib/ai'
 
 const JUDGE_BRUSH: Record<string, string> = { inaccuracy: 'yellow', mistake: 'orange', blunder: 'red' }
 
@@ -92,6 +93,14 @@ export function ReviewPage() {
   const n = game?.moves.length ?? 0
   const review = game?.review ?? null
   const current = review && ply > 0 ? review.moves[ply - 1] : null
+
+  useScreen(!game ? null : {
+    page: 'review', title: `${game.white} vs ${game.black} (${game.result}), move ${ply}`,
+    fen: ply === 0 ? game.start_fen : game.moves[ply - 1].fen_after, start_fen: game.start_fen,
+    moves: game.moves.slice(0, ply).map((m) => m.uci), you: game.you,
+    notes: (review?.moments ?? []).map((m) => `Key moment at ply ${m.ply}: ${m.kind.replace(/_/g, ' ')}: ${m.note}`).slice(0, 8),
+    link: `/review/${game.id}?ply=${ply}`,
+  })
 
   const view = useMemo(() => {
     if (!game) return null

@@ -1,5 +1,9 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { BookOpen, ChessKing, FlaskConical, Microscope, Moon, Sun, Swords } from 'lucide-react'
+import { BookOpen, Bot, ChessKing, FlaskConical, Microscope, Moon, Sun, Swords } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { briefForAI } from '@/lib/ai'
 import { Toaster } from '@/components/ui/sonner'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
@@ -99,6 +103,28 @@ function AppSidebar() {
   )
 }
 
+/** Copies what's on screen, with the engine's facts, as a prompt for any AI chat. */
+function CopyForAI() {
+  const copy = () => {
+    toast.promise(briefForAI().then((md) => navigator.clipboard.writeText(md)), {
+      loading: 'Collecting the engine facts…',
+      success: 'Copied. Paste it into any AI chat (Claude, ChatGPT, Gemini…).',
+      error: (e: Error) => `Couldn't copy: ${e.message}`,
+    })
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={copy} />}>
+        <Bot /> Copy for AI
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">
+        Copies this position, the moves, Stockfish's lines and Athena's verdict as a prompt for any AI chat.
+        For Claude Code / Codex / Gemini CLI, connect Athena's MCP server instead: run <code>./athena ai-setup</code>.
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 /** Sidebar navigation + a slim top bar + the current page. */
 export function AppShell() {
   const { pathname } = useLocation()
@@ -111,6 +137,7 @@ export function AppShell() {
         <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
           <SidebarTrigger className="text-muted-foreground" />
           <span className="text-sm font-medium">{section?.title ?? 'Athena'}</span>
+          <CopyForAI />
         </header>
         <div className="flex min-h-0 flex-1 flex-col">
           <Outlet />

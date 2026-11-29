@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
+import { useScreen } from '@/lib/ai'
 
 type Status = 'ongoing' | 'solved' | 'failed'
 interface Entry { fen: string; last?: string; grade?: EgGrade; status?: Status; pending?: boolean }
@@ -263,6 +264,16 @@ export function EndgamesPage() {
   const sbLines = sbEngine?.fen === sbFen ? sbEngine.lines : []
   const sbWhiteWin = sbLines[0] ? (sbTurn === 'white' ? sbLines[0].win : 100 - sbLines[0].win) : 50
   const evalWord = (e: string) => (e === '+TB' ? 'White wins' : e === '-TB' ? 'Black wins' : e)
+
+  useScreen(!drill ? null : sandbox ? {
+    page: 'endgames', title: `Free analysis: ${drill.title}`, fen: sbFen, start_fen: sandbox.entries[0].fen,
+    moves: sandbox.entries.slice(1, sandbox.cursor + 1).map((e) => e.last!), you: drill.you,
+  } : {
+    page: 'endgames', title: drill.title, fen, start_fen: drill.fen, moves: history.slice(1, cursor + 1).map((e) => e.last!),
+    you: drill.you, spoiler_free: state !== 'solved',
+    notes: [`Goal: ${drill.goal === 'win' ? 'win' : `hold the draw for ${drill.hold} moves`} as ${drill.you}`, drill.idea,
+      ...(grade ? [`My last move ${grade.san} ${grade.kept ? 'kept' : 'lost'} the result (tablebase).`] : [])],
+  })
 
   const sbDests = useMemo(() => legalDests(sbFen), [sbFen])
   const sbOnMove = useCallback((from: Key, to: Key) => {

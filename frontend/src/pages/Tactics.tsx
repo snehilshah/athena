@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, replaceQuery } from '@/lib/utils'
+import { useScreen } from '@/lib/ai'
 
 /** A position in the puzzle. `mark`: how the move into it was judged. */
 interface Entry {
@@ -363,6 +364,16 @@ export function TacticsPage() {
   })()
 
   const ratingNow = ov ? Math.round(ov.rating.rating) : null
+
+  // what's on screen, for AI assistants (hints only while the puzzle is unsolved)
+  useScreen(!puzzle ? null : sandbox ? {
+    page: 'tactics', title: 'Free analysis from a puzzle', fen: sbFen, start_fen: sandbox.entries[0].fen,
+    moves: sandbox.entries.slice(1, sandbox.cursor + 1).map((e) => e.last!), you, spoiler_free: !done,
+  } : {
+    page: 'tactics', title: puzzle.source === 'mine' ? 'Puzzle from one of my games' : `Lichess puzzle rated ${puzzle.rating}`,
+    fen, start_fen: puzzle.fen, moves: history.slice(1, cursor + 1).map((e) => e.last!), you,
+    notes: [status.text, ...(puzzle.note ? [puzzle.note] : [])], spoiler_free: !done,
+  })
 
   return (
     <div className="flex min-h-0 flex-1">

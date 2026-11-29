@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { JUDGEMENT } from '@/judgement'
 import { cn, replaceQuery } from '@/lib/utils'
+import { useScreen } from '@/lib/ai'
 
 interface Graded { ply: number; san: string; label: string; exp: MoveExplanation }
 interface Practice { startLen: number; rating: number; graded: Graded[]; done: boolean; ackPly?: number }
@@ -58,6 +59,9 @@ export function OpeningsPage() {
 
   const steps = useMemo(() => playLine(START_FEN, path), [path])
   const fen = path.length ? steps[path.length - 1]?.fen ?? START_FEN : START_FEN
+
+  useScreen({ page: 'openings', title: `My ${color} repertoire${node?.opening ? `: ${node.opening.name}` : ''}`, fen,
+    moves: path, you: color, notes: node?.insights.slice(0, 4) ?? [], spoiler_free: !!practice })
   const turn = sideToMove(fen)
 
   useEffect(() => {

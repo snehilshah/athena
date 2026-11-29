@@ -169,6 +169,10 @@ export interface TacticsOverview {
   attempted: number; solved: number; to_retry: number
   scan: { games: number; scanned: number; found: number }; task: TacticsTask
 }
+export interface ScreenCtx {
+  page: string; title?: string; fen: string; start_fen?: string | null; moves?: string[]; you?: Side | null
+  notes?: string[]; spoiler_free?: boolean; link?: string | null
+}
 export type TacticsMode = 'mix' | 'mine' | 'opening' | 'theme' | 'retry'
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -217,6 +221,8 @@ export const api = {
   tacticsPuzzle: (id: string) => call<Puzzle>(`/api/tactics/puzzle/${encodeURIComponent(id)}`),
   tacticsResult: (id: string, solved: boolean) => call<{ rating: number; games: number; delta: number; first: boolean }>(
     '/api/tactics/result', { method: 'POST', body: JSON.stringify({ id, solved }) }),
+  setScreen: (ctx: ScreenCtx) => call<{ ok: boolean }>('/api/ai/context', { method: 'POST', body: JSON.stringify(ctx) }),
+  aiBrief: () => call<{ markdown: string }>('/api/ai/brief'),
   explain: (fen: string, uci: string, signal?: AbortSignal) =>
     call<MoveExplanation>('/api/explain', { method: 'POST', body: JSON.stringify({ fen, uci }), signal }),
 }

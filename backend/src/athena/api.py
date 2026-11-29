@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import chesscom, db, endgames, explorer, openings, repertoire, tactics
+from . import ai, chesscom, db, endgames, explorer, openings, repertoire, tactics
 from . import tablebase as tb
 from .maia import maia
 from .config import settings
@@ -690,6 +690,110 @@ def tactics_puzzle(puzzle_id: str) -> dict:
 def tactics_result(body: TacticsResultReq) -> dict:
     with _db_lock:
         return tactics.record(_conn, body.id, body.solved)
+
+
+# ---------------------------------------------------------------- AI assistants (MCP / "Copy for AI")
+
+class ScreenCtx(BaseModel):
+    """What the user is looking at, sent by the web app as it changes. Kept in memory only."""
+    page: str
+    title: str = ""
+    fen: str
+    start_fen: str | None = None   # with `moves`: the line that led to `fen`
+    moves: list[str] = []
+    you: str | None = None          # the side the user plays here, if any
+    notes: list[str] = []           # what the panel currently says
+    spoiler_free: bool = False      # puzzle / drill in progress: hint, don't solve
+    link: str | None = None
+    question: str | None = None
+
+
+_screen: dict = {}
+
+
+@app.post("/api/ai/context")
+def set_context(body: ScreenCtx) -> dict:
+    global _screen
+    _screen = {**body.model_dump(), "updated": int(time.time())}
+    return {"ok": True}
+
+
+@app.get("/api/ai/context")
+def get_context() -> dict:
+    return _screen
+
+
+def _facts(ctx: dict, engine: bool = True) -> dict:
+    from .explain import line_text
+    board = _board(ctx["fen"])
+    moves_txt, before, _after = ai.san_line(ctx.get("start_fen"), ctx.get("moves") or [])
+    facts: dict = {"fen": board.fen(), "moves": moves_txt or None, "opening": None, "lines": [], "tablebase": None,
+                   "game_over": board.result(claim_draw=True) if board.is_game_over() else None, "last_move": None}
+    if op := openings.lookup(board):
+        facts["opening"] = f"{op.name} ({op.eco})"
+    if engine and not board.is_game_over():
+        facts["lines"] = [{"eval": format_cp(l.cp if board.turn == chess.WHITE else -l.cp), "line": line_text(board, l.pv[:8])}
+                          for l in engine_service.analyse(board, multipv=3)]
+    if tb.in_range(board) and not board.is_game_over():
+        res = tb.move_results(board)
+        best = max(res.values()) if res else None
+        facts["tablebase"] = {"result": tb.simple(best),
+                              "moves": [{"san": board.san(m), "result": tb.simple(r)} for m, r in res.items()]}
+    if engine and before and ctx.get("moves"):
+        e = explain_endpoint(ExplainReq(fen=before, uci=ctx["moves"][-1]))
+        facts["last_move"] = {k: e.get(k) for k in ("san", "color", "judgement", "win_before", "win_after", "best",
+                                                    "headline", "reasons", "punish_reasons", "refutation")}
+    return facts
+
+
+def _level() -> str:
+    """'a beginner (about 457 rapid on chess.com)', from the latest rapid game."""
+    u = settings().chesscom_username
+    r = _q("""SELECT CASE WHEN lower(white) = lower(?) THEN white_elo ELSE black_elo END AS elo FROM games
+              WHERE time_class = 'rapid' AND (lower(white) = lower(?) OR lower(black) = lower(?))
+              ORDER BY end_time DESC LIMIT 1""", (u, u, u))
+    elo = r[0]["elo"] if r and r[0]["elo"] else None
+    if not elo:
+        return "a club player"
+    word = "a beginner" if elo < 900 else "an improving club player" if elo < 1500 else "a strong club player"
+    return f"{word} (about {elo} rapid on chess.com)"
+
+
+@app.get("/api/ai/brief")
+def ai_brief(engine: bool = True, tools: bool = False, question: str = "") -> dict:
+    """The current screen with engine facts, as data and as a ready-to-paste markdown prompt.
+    tools=True: worded for an assistant that can call Athena's MCP tools."""
+    if not _screen:
+        raise HTTPException(404, "Nothing on screen yet: open a position in Athena first.")
+    facts = _facts(_screen, engine)
+    ctx = {**_screen, "question": question or _screen.get("question")}
+    return {"context": _screen, "facts": facts, "markdown": ai.brief_markdown(ctx, facts, _level(), tools)}
+
+
+class BriefReq(ScreenCtx):
+    pass
+
+
+@app.post("/api/ai/brief")
+def ai_brief_for(body: BriefReq) -> dict:
+    """Same as GET, for a position given directly (used by tools that aren't looking at the screen)."""
+    ctx = body.model_dump()
+    facts = _facts(ctx)
+    return {"context": ctx, "facts": facts, "markdown": ai.brief_markdown(ctx, facts, _level(), tools=True)}
+
+
+_profile_cache: dict[str, object] = {"key": None, "data": None}
+
+
+@app.get("/api/ai/profile")
+def ai_profile() -> dict:
+    key = (_q("SELECT count(*) AS n FROM games")[0]["n"], _q("SELECT count(*) AS n FROM puzzle_attempts")[0]["n"],
+           _q("SELECT count(*) AS n FROM reviews")[0]["n"], _q("SELECT count(*) AS n FROM puzzles")[0]["n"])
+    if _profile_cache["key"] != key:
+        with _db_lock:
+            _profile_cache["data"] = ai.profile(_conn, settings().chesscom_username)
+        _profile_cache["key"] = key
+    return _profile_cache["data"]  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------- frontend (built files)

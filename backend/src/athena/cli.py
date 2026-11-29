@@ -227,5 +227,32 @@ def serve(port: int = typer.Option(8765), open_browser: bool = typer.Option(True
     uvicorn.run("athena.api:app", host="127.0.0.1", port=port, log_level="warning")
 
 
+@app.command()
+def mcp() -> None:
+    """Run the MCP server on stdio (for Claude Code, Codex, Gemini CLI, Antigravity...)."""
+    from .mcp_server import run
+
+    run()
+
+
+@app.command("ai-setup")
+def ai_setup() -> None:
+    """Print how to connect AI assistants to Athena (MCP)."""
+    exe = str(settings().root / "athena")
+    con.print(Panel.fit(f"""[bold]Claude Code[/] (all projects):
+  claude mcp add --scope user athena -- {exe} mcp
+
+[bold]Codex[/] (~/.codex/config.toml):
+  [mcp_servers.athena]
+  command = "{exe}"
+  args = ["mcp"]
+
+[bold]Gemini CLI[/] (~/.gemini/settings.json) and [bold]Antigravity[/] (MCP servers → raw config):
+  {{"mcpServers": {{"athena": {{"command": "{exe}", "args": ["mcp"]}}}}}}
+
+Then ask, e.g. "use athena: why was my last move bad?" or "what should I work on, based on my games?"
+""", title="Connect an AI assistant to Athena"))
+
+
 if __name__ == "__main__":
     app()

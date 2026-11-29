@@ -182,3 +182,19 @@ def test_lichess_puzzle_colour_and_family_matching():
     from athena.tactics import _norm
     assert _norm("Van't Kruijs Opening") == _norm("Vant Kruijs Opening")
     assert _norm("Queen's Pawn Game") == _norm("Queens_Pawn_Game".replace("_", " "))
+
+
+def test_ai_brief_hides_answers_during_exercises():
+    from athena.ai import brief_markdown
+    facts = {"fen": chess.STARTING_FEN, "moves": None, "opening": None, "game_over": None, "tablebase": None,
+             "lines": [{"eval": "+0.3", "line": "1.e4 e5"}],
+             "last_move": {"san": "a3", "color": "white", "judgement": "inaccuracy", "win_before": 55, "win_after": 50,
+                           "best": "e4", "headline": "", "reasons": ["What e4 does: centre"], "punish_reasons": [],
+                           "refutation": "1...e5"}}
+    open_md = brief_markdown({"page": "explore"}, facts)
+    hidden = brief_markdown({"page": "tactics", "spoiler_free": True}, facts)
+    assert "best was **e4**" in open_md and "1.e4 e5" in open_md
+    assert "best was" not in hidden and "1.e4 e5" not in hidden and "What e4 does" not in hidden
+    assert "don't name the answer" in hidden
+    assert "Athena's tools" in brief_markdown({"page": "x"}, facts, tools=True)
+    assert "Athena's tools" not in open_md
