@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Figurine chess set · Athena</title>
+  <style>
+    :root { color-scheme: light; --paper: #faf7ef; --ink: #39332e; --muted: #665e52; --rule: #d6cebd; }
+    :root[data-theme="dark"] { color-scheme: dark; --paper: #292827; --ink: #f3e9d2; --muted: #c3b8a2; --rule: #514b44; }
+    [data-material="wood"] { --light: #ebdbb2; --dark: #b5936a; }
+    [data-material="aqua"] { --light: #f2e5bc; --dark: #6f9a92; }
+    [data-theme="dark"] [data-material="wood"] { --light: #d4be98; --dark: #8f7458; }
+    [data-theme="dark"] [data-material="aqua"] { --light: #d9c9a3; --dark: #5b8079; }
+    [data-material="olive"] { --light: #ebdbb2; --dark: #8f9a5b; }
+    [data-material="slate"] { --light: #e5ddcb; --dark: #7c8a99; }
+    [data-theme="dark"] [data-material="olive"] { --light: #d4be98; --dark: #75804a; }
+    [data-theme="dark"] [data-material="slate"] { --light: #cfc6b2; --dark: #66727f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 864px; margin: auto; padding: 32px 24px 56px; }
+    h1, h2 { margin: 0; font: normal 2.8rem/1.1 Georgia, serif; letter-spacing: -.035em; }
+    h2 { font-size: 1.65rem; }
+    header, .board-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    header { padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+    label, figcaption { color: var(--muted); font-size: .85rem; }
+    select { margin-left: .4em; padding: .35em .6em; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; }
+    .samples { display: flex; flex-wrap: wrap; gap: 24px 32px; margin: 24px 0 32px; }
+    figure { margin: 12px 0 0; max-width: 100%; }
+    figcaption { margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+    .material { max-width: 100%; }
+    .scroll { overflow-x: auto; }
+    .strip { --square: 96px; display: grid; grid-template-columns: repeat(4, var(--square)); width: max-content; }
+    .small { --square: 40px; }
+    .lineup { grid-template-columns: repeat(12, var(--square)); }
+    .proof { margin: 20px 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; }
+    .square { width: var(--square); height: var(--square); background-color: var(--light); }
+    .shade {
+      background-color: var(--dark);
+      background-image: radial-gradient(ellipse 98% 9% at 63% 47%, #2828280a, transparent),
+                        linear-gradient(152deg, transparent 14%, #28282809 23%, transparent 29% 56%, #28282809 64%, transparent 77%);
+    }
+    img { display: block; width: 100%; height: 100%; }
+    .board-heading { padding: 20px 0 12px; border-top: 1px solid var(--rule); }
+    .board { --square: 96px; display: grid; grid-template-columns: repeat(8, var(--square)); width: max-content; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Figurine chess set</h1>
+      <div class="controls">
+      <label>Board <select id="material"><option value="wood">Wood</option><option value="aqua">Aqua</option><option value="olive">Olive</option><option value="slate">Slate</option></select></label>
+      <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      </div>
+    </header>
+    <section id="set" data-material="wood" aria-labelledby="position">
+      <figure class="proof">
+        <figcaption>All twelve pieces · 40 px</figcaption>
+        <div class="scroll"><div class="strip small lineup" id="lineup"></div></div>
+      </figure>
+      <div class="board-heading">
+        <h2 id="position">Starting position</h2>
+        <span>96 px</span>
+      </div>
+      <div class="scroll"><div class="board" id="board" role="img" aria-label="Chess starting position with White at the bottom. Squares are 96 pixels."></div></div>
+    </section>
+    <div class="samples" id="samples" role="group" aria-label="Knight comparison on Wood and Aqua"></div>
+  </main>
+  <script>
+    const roles = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+    function square(shaded, code) {
+      const tile = document.createElement('div');
+      tile.className = shaded ? 'square shade' : 'square';
+      if (code) {
+        const piece = document.createElement('img');
+        piece.src = '../frontend/src/assets/pieces/figurine/' + code + '.svg';
+        piece.alt = (code[0] === 'w' ? 'White ' : 'Black ') + roles[code[1]] + ' on a ' + (shaded ? 'dark' : 'light') + ' square';
+        tile.append(piece);
+      }
+      return tile;
+    }
+
+    for (const name of ['Wood', 'Aqua']) {
+      const material = document.createElement('section');
+      material.className = 'material';
+      material.dataset.material = name.toLowerCase();
+      const heading = document.createElement('h2');
+      heading.textContent = name;
+      material.append(heading);
+      for (const size of [96, 40]) {
+        const figure = document.createElement('figure');
+        const caption = document.createElement('figcaption');
+        caption.textContent = size + ' px';
+        const scroll = document.createElement('div');
+        scroll.className = 'scroll';
+        const strip = document.createElement('div');
+        strip.className = size === 40 ? 'strip small' : 'strip';
+        ['wN', 'bN', 'bN', 'wN'].forEach((code, index) => strip.append(square(index % 2 === 1, code)));
+        scroll.append(strip);
+        figure.append(caption, scroll);
+        material.append(figure);
+      }
+      document.getElementById('samples').append(material);
+    }
+
+    const lineup = document.getElementById('lineup');
+    for (const side of ['w', 'b']) {
+      for (const role of Object.keys(roles)) {
+        lineup.append(square(lineup.children.length % 2 === 1, side + role));
+      }
+    }
+
+    const board = document.getElementById('board');
+    const backRank = 'RNBQKBNR';
+    for (let rank = 8; rank >= 1; rank--) {
+      for (let file = 0; file < 8; file++) {
+        let role;
+        if (rank === 1 || rank === 8) role = backRank[file];
+        if (rank === 2 || rank === 7) role = 'P';
+        board.append(square((rank + file) % 2 === 1, role && (rank > 4 ? 'b' : 'w') + role));
+      }
+    }
+    document.getElementById('theme').addEventListener('change', event => {
+      document.documentElement.dataset.theme = event.target.value;
+    });
+    document.getElementById('material').addEventListener('change', event => {
+      document.getElementById('set').dataset.material = event.target.value;
+    });
+  </script>
+</body>
+</html>

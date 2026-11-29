@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="wP-foot" gradientUnits="userSpaceOnUse" x1="44" y1="79" x2="45" y2="94">
+      <stop offset="0" stop-color="#BDAE93"/>
+      <stop offset=".33" stop-color="#EBDBB2"/>
+      <stop offset=".53" stop-color="#BDAE93"/>
+      <stop offset=".84" stop-color="#7C6F64"/>
+    </linearGradient>
+    <linearGradient id="wP-bead" gradientUnits="userSpaceOnUse" x1="11" y1="83" x2="88" y2="90">
+      <stop offset="0" stop-color="#EBDBB2"/>
+      <stop offset=".12" stop-color="#FBF1C7"/>
+      <stop offset=".27" stop-color="#FBF1C7"/>
+      <stop offset=".56" stop-color="#EBDBB2"/>
+      <stop offset=".85" stop-color="#BDAE93"/>
+      <stop offset="1" stop-color="#7C6F64"/>
+    </linearGradient>
+    <radialGradient id="wP-plinth" gradientUnits="userSpaceOnUse" cx="36" cy="76" r="49">
+      <stop offset="0" stop-color="#FBF1C7"/>
+      <stop offset=".56" stop-color="#EBDBB2"/>
+      <stop offset=".88" stop-color="#BDAE93"/>
+      <stop offset="1" stop-color="#7C6F64"/>
+    </radialGradient>
+    <linearGradient id="wP-stem" x1="5%" y1="30%" x2="97%" y2="43%">
+      <stop offset="0" stop-color="#BDAE93"/>
+      <stop offset=".12" stop-color="#EBDBB2"/>
+      <stop offset=".27" stop-color="#FBF1C7"/>
+      <stop offset=".46" stop-color="#FBF1C7"/>
+      <stop offset=".61" stop-color="#EBDBB2"/>
+      <stop offset=".77" stop-color="#BDAE93"/>
+      <stop offset="1" stop-color="#7C6F64"/>
+    </linearGradient>
+    <radialGradient id="wP-collar" cx="36%" cy="22%" r="69%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".18" stop-color="#FBF1C7"/>
+      <stop offset=".6" stop-color="#EBDBB2"/>
+      <stop offset=".81" stop-color="#BDAE93"/>
+      <stop offset=".97" stop-color="#7C6F64"/>
+    </radialGradient>
+    <radialGradient id="wP-orb" cx="32%" cy="23%" r="77%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".24" stop-color="#FBF1C7"/>
+      <stop offset=".55" stop-color="#EBDBB2"/>
+      <stop offset=".83" stop-color="#BDAE93"/>
+      <stop offset="1" stop-color="#7C6F64"/>
+    </radialGradient>
+    <linearGradient id="wP-turn" x1="50%" y1="0%" x2="48%" y2="100%">
+      <stop offset="0" stop-color="#7C6F64" stop-opacity=".64"/>
+      <stop offset=".18" stop-color="#BDAE93" stop-opacity=".24"/>
+      <stop offset=".42" stop-color="#EBDBB2" stop-opacity="0"/>
+      <stop offset=".79" stop-color="#EBDBB2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7C6F64" stop-opacity=".62"/>
+    </linearGradient>
+    <linearGradient id="wP-bevel" x1="8%" y1="0%" x2="96%" y2="83%">
+      <stop offset="0" stop-color="#BDAE93"/>
+      <stop offset=".58" stop-color="#BDAE93"/>
+      <stop offset="1" stop-color="#7C6F64"/>
+    </linearGradient>
+
+  </defs>
+  <g transform="translate(0 -4)">
+    <g transform="translate(50 0) scale(0.769231 1) translate(-50 0)">
+      <path fill="url(#wP-foot)" d="M16 80 C20 76 33 75 50 75 C67 75 80 76 84 80 C87.3 82.1 89 85.6 89 88.1 C89 92.2 71.5 94 50 94 C28.5 94 11 92.2 11 88.1 C11 85.6 12.7 82.1 16 80 Z"/>
+      <path fill="url(#wP-bead)" d="M11.2 86.4 C12.7 82.1 26.8 80 48.9 80 C67.3 80 84.1 81.2 88.1 84.9 Q88.8 86.2 89 87.6 C86.6 90.7 69 92.3 48.5 92.1 C27.6 92 12.6 90.4 11 87.9 Z"/>
+      <path fill="url(#wP-plinth)" d="M17.1 81.5 C18.3 79 21.4 77.3 23.1 74.9 C28.5 71.9 71.7 71.5 77.2 74.8 C78.6 77.4 82.4 79.2 83.2 81.4 C84.1 84.8 69.6 87 50 87 C31.3 87 16.2 85.1 17.1 81.5 Z"/>
+    </g>
+    <path fill="url(#wP-stem)" d="M37.5 61 Q50 58 62.5 61 C59.3 65.9 59.9 69.4 63.3 72.2 C66 74.5 71.8 75.6 74 78.2 C71 82.4 29 82.4 26 78.2 C28.3 75.5 34.1 74.4 36.7 72 C40.2 68.7 40.4 65.2 37.5 61 Z"/>
+    <path fill="url(#wP-turn)" d="M37.5 61 Q50 58 62.5 61 C59.3 65.9 59.9 69.4 63.3 72.2 C66 74.5 71.8 75.6 74 78.2 C71 82.4 29 82.4 26 78.2 C28.3 75.5 34.1 74.4 36.7 72 C40.2 68.7 40.4 65.2 37.5 61 Z"/>
+    <path fill="url(#wP-bevel)" d="M60.4 66.2 Q60.1 69.5 63.3 72.2 C66 74.5 71.8 75.6 74 78.2 C67.6 76.3 61.6 74.8 59.1 71.7 Q57.4 69.6 57.5 66.8 Z"/>
+    <path fill="url(#wP-collar)" d="M30 62.2 C30.3 59.4 39 58.2 50 58.2 C61.8 58.2 69.6 59.6 70 62.2 C70.3 65 65.2 67.5 50 67.6 C36 67.6 29.8 65.3 30 62.2 Z"/>
+    <path fill="url(#wP-orb)" d="M50 36 C59.3 36 66.4 42.6 66.4 51.4 C66.4 59.5 60 65.1 50 65.1 C40.6 65.1 33.6 59.4 33.6 51.4 C33.6 42.5 40.8 36 50 36 Z"/>
+  </g>
+</svg>

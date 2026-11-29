@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="bB-foot" gradientUnits="userSpaceOnUse" x1="44" y1="79" x2="45" y2="94">
+      <stop offset="0" stop-color="#282828"/>
+      <stop offset=".33" stop-color="#3C3836"/>
+      <stop offset=".65" stop-color="#282828"/>
+      <stop offset="1" stop-color="#1D2021"/>
+    </linearGradient>
+    <linearGradient id="bB-bead" gradientUnits="userSpaceOnUse" x1="11" y1="83" x2="88" y2="90">
+      <stop offset="0" stop-color="#3C3836"/>
+      <stop offset=".13" stop-color="#A89984"/>
+      <stop offset=".34" stop-color="#504945"/>
+      <stop offset=".61" stop-color="#3C3836"/>
+      <stop offset=".86" stop-color="#282828"/>
+      <stop offset="1" stop-color="#1D2021"/>
+    </linearGradient>
+    <radialGradient id="bB-plinth" gradientUnits="userSpaceOnUse" cx="36" cy="76" r="49">
+      <stop offset="0" stop-color="#A89984"/>
+      <stop offset=".36" stop-color="#504945"/>
+      <stop offset=".78" stop-color="#3C3836"/>
+      <stop offset="1" stop-color="#1D2021"/>
+    </radialGradient>
+    <linearGradient id="bB-stem" x1="5%" y1="30%" x2="97%" y2="43%">
+      <stop offset="0" stop-color="#3C3836"/>
+      <stop offset=".13" stop-color="#504945"/>
+      <stop offset=".23" stop-color="#A89984"/>
+      <stop offset=".38" stop-color="#504945"/>
+      <stop offset=".64" stop-color="#504945"/>
+      <stop offset=".86" stop-color="#3C3836"/>
+      <stop offset="1" stop-color="#282828"/>
+    </linearGradient>
+    <radialGradient id="bB-collar" cx="36%" cy="22%" r="69%">
+      <stop offset="0" stop-color="#A89984"/>
+      <stop offset=".3" stop-color="#504945"/>
+      <stop offset=".62" stop-color="#3C3836"/>
+      <stop offset=".85" stop-color="#282828"/>
+      <stop offset="1" stop-color="#1D2021"/>
+    </radialGradient>
+    <radialGradient id="bB-mitre" cx="31%" cy="29%" r="77%">
+      <stop offset="0" stop-color="#A89984"/>
+      <stop offset=".28" stop-color="#504945"/>
+      <stop offset=".6" stop-color="#3C3836"/>
+      <stop offset=".91" stop-color="#282828"/>
+      <stop offset="1" stop-color="#1D2021"/>
+    </radialGradient>
+    <linearGradient id="bB-cut" x1="20%" y1="15%" x2="80%" y2="90%">
+      <stop offset="0" stop-color="#282828"/>
+      <stop offset=".6" stop-color="#1D2021"/>
+      <stop offset="1" stop-color="#3C3836"/>
+    </linearGradient>
+    <linearGradient id="bB-turn" x1="50%" y1="0%" x2="48%" y2="100%">
+      <stop offset="0" stop-color="#1D2021" stop-opacity=".75"/>
+      <stop offset=".22" stop-color="#282828" stop-opacity=".38"/>
+      <stop offset=".43" stop-color="#504945" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#504945" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1D2021" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="bB-bevel" x1="8%" y1="0%" x2="96%" y2="83%">
+      <stop offset="0" stop-color="#504945"/>
+      <stop offset=".58" stop-color="#3C3836"/>
+      <stop offset="1" stop-color="#282828"/>
+    </linearGradient>
+
+  </defs>
+  <g transform="translate(0 -4)">
+    <g transform="translate(50 0) scale(0.897436 1) translate(-50 0)">
+      <path fill="url(#bB-foot)" d="M16 80 C20 76 33 75 50 75 C67 75 80 76 84 80 C87.3 82.1 89 85.6 89 88.1 C89 92.2 71.5 94 50 94 C28.5 94 11 92.2 11 88.1 C11 85.6 12.7 82.1 16 80 Z"/>
+      <path fill="url(#bB-bead)" d="M11.2 86.4 C12.7 82.1 26.8 80 48.9 80 C67.3 80 84.1 81.2 88.1 84.9 Q88.8 86.2 89 87.6 C86.6 90.7 69 92.3 48.5 92.1 C27.6 92 12.6 90.4 11 87.9 Z"/>
+      <path fill="url(#bB-plinth)" d="M17.1 81.5 C18.3 79 21.4 77.3 23.1 74.9 C28.5 71.9 71.7 71.5 77.2 74.8 C78.6 77.4 82.4 79.2 83.2 81.4 C84.1 84.8 69.6 87 50 87 C31.3 87 16.2 85.1 17.1 81.5 Z"/>
+    </g>
+    <path fill="url(#bB-stem)" d="M37.1 48.2 Q50 45.9 62.9 48.2 C60.3 53.9 59.2 60.2 61.7 65.4 C64.3 71.2 70.2 73.3 74.1 76.4 Q76.2 78.3 73.2 79.3 C62.8 82.5 36.3 82.3 26.5 79.3 Q24.1 78.3 25.9 76.4 C31 72.7 35.9 70.6 38.3 65.4 C40.7 60.2 39.7 53.8 37.1 48.2 Z"/>
+    <path fill="url(#bB-turn)" d="M37.1 48.2 Q50 45.9 62.9 48.2 C60.3 53.9 59.2 60.2 61.7 65.4 C64.3 71.2 70.2 73.3 74.1 76.4 Q76.2 78.3 73.2 79.3 C62.8 82.5 36.3 82.3 26.5 79.3 Q24.1 78.3 25.9 76.4 C31 72.7 35.9 70.6 38.3 65.4 C40.7 60.2 39.7 53.8 37.1 48.2 Z"/>
+    <path fill="url(#bB-bevel)" d="M61.1 53.8 C60.3 58.1 60.4 62.6 61.7 65.4 C64.3 71.2 70.2 73.3 74.1 76.4 L75.1 77.9 C66.1 75 61.2 71.7 58.9 65.7 Q56.4 59.7 58.8 54.1 Z"/>
+    <path fill="url(#bB-collar)" d="M30.6 49.2 C31.2 46.1 40.3 44.8 50 44.8 C60.7 44.8 68.8 46.3 69.4 49.2 C70 52.1 65.6 55.2 50 55.5 C35.1 55.3 30 52.5 30.6 49.2 Z"/>
+    <path fill="url(#bB-mitre)" d="M49 16.7 Q50 15.3 51.1 16.7 C55 20 61.4 24.6 65 29.6 Q65.6 30.5 64.9 30.3 L51.1 24.8 Q49.8 24.1 50.6 25.6 L66 35.5 L67.4 33.7 C69.4 37.2 69.2 41.2 66.5 44.9 C63.1 49.4 57.5 51.6 50 51.6 C38.5 51.6 31.4 46.5 31.4 39 C31.4 31.3 39.4 24.1 46.3 19.1 Z"/>
+    <path fill="url(#bB-cut)" d="M50.6 25.6 L66 35.5 L67.4 33.7 Q68.2 35.1 68.4 36.5 L65.9 38 Q54.1 31.7 50.6 25.6 Z"/>
+  </g>
+</svg>
