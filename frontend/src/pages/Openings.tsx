@@ -21,6 +21,7 @@ import { JUDGEMENT } from '@/judgement'
 import { useScreen } from '@/lib/ai'
 import { cn, replaceQuery } from '@/lib/utils'
 import { BoardStage } from '@/components/BoardStage'
+import { FAMOUS } from '@/lib/famous'
 
 interface Graded { ply: number; san: string; label: string; exp: MoveExplanation }
 interface Practice { startLen: number; rating: number; graded: Graded[]; done: boolean; ackPly?: number }
@@ -233,7 +234,7 @@ export function OpeningsPage() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <OpeningList mine={mine} color={color} current={current} fromStart={base.length === 0} onChoose={choose} locked={inPractice} />
+      <OpeningList mine={mine} color={color} current={current} base={base} onChoose={choose} locked={inPractice} />
 
       <BoardStage
         bar={<EvalBar whiteWin={barWin} label={barLabel} orientation={orientation} />}
@@ -436,9 +437,12 @@ function PracticeSummary({ graded }: { graded: Graded[] }) {
 }
 
 /** Left column: your openings, most played first, by colour. */
-function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
-  mine: MyOpening[]; color: Side; current: MyOpening | null; fromStart: boolean; onChoose: (c: Side, moves: string[]) => void; locked: boolean
+function OpeningList({ mine, color, current, base, onChoose, locked }: {
+  mine: MyOpening[]; color: Side; current: MyOpening | null; base: string[]; onChoose: (c: Side, moves: string[]) => void; locked: boolean
 }) {
+  const fromStart = base.length === 0
+  const [list, setList] = useState(() => localStorage.getItem('openings-list') ?? 'yours')
+  const pickList = (v: string) => { setList(v); localStorage.setItem('openings-list', v) }
   const [q, setQ] = useState('')
   const [results, setResults] = useState<{ name: string; moves: string[]; color: Side }[]>([])
   useEffect(() => {
@@ -472,7 +476,7 @@ function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
             <button disabled={locked} onClick={() => onChoose(c, [])}
               className={cn('w-full rounded-md px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:opacity-50',
                 color === c && !current && fromStart && 'bg-accent')}>
-              From move 1
+              Starting position
             </button>
           </li>
           {often.map(item)}
@@ -496,6 +500,14 @@ function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find any opening, e.g. Berlin" className="h-8 pl-8"
             onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }} />
         </div>
+        {!q.trim() && (
+          <Tabs value={list} onValueChange={(v) => pickList(String(v))} className="mt-2">
+            <TabsList className="w-full">
+              <TabsTrigger value="yours">Yours</TabsTrigger>
+              <TabsTrigger value="famous">Famous</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
       </div>
       <ScrollArea className="min-h-0 flex-1">
         {q.trim() ? (
@@ -513,9 +525,23 @@ function OpeningList({ mine, color, current, fromStart, onChoose, locked }: {
           </ul>
         ) : (
           <div className="space-y-4 p-3">
-            <div className="px-3 text-sm font-medium">Your openings</div>
-            {side('white')}
-            {side('black')}
+            {list === 'yours' ? <>{side('white')}{side('black')}</> : (['white', 'black'] as const).map((c) => (
+              <section key={c}>
+                <div className="px-3 pb-1 text-xs font-medium text-muted-foreground">As {c}</div>
+                <ul className="space-y-0.5">
+                  {FAMOUS.filter((f) => f.color === c).map((f) => (
+                    <li key={f.name}>
+                      <button disabled={locked} onClick={() => onChoose(f.color, f.moves)}
+                        className={cn('w-full rounded-md px-3 py-1.5 text-left hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+                          color === c && base.join() === f.moves.join() && 'bg-accent')}>
+                        <div className="truncate text-sm">{f.name}</div>
+                        <div className="truncate font-mono text-xs text-muted-foreground">{f.line}</div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         )}
       </ScrollArea>
