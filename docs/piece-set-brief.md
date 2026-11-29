@@ -81,7 +81,7 @@ The dark squares also have a soft, darker brushed texture.
   - no `filter` blur or drop shadows (the app adds its own)
   - gradient `id`s must be **unique per file** (prefix them, e.g. `wK-body`), because pieces sit on the
     same page
-- Same baseline for all pieces: the base sits about 6% above the bottom edge, centred horizontally.
+- Same baseline for all pieces: the base sits about 10% above the bottom edge (6% looked too low), centred horizontally.
 - Heights (share of the 100-unit square):
 
   | Piece | Height |
