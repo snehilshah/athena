@@ -142,6 +142,116 @@ def best_reply(board: chess.Board) -> chess.Move | None:
     return top[0]
 
 
+# ---------------------------------------------------------------- explaining a verdict
+
+NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook", chess.QUEEN: "queen"}
+SIDE = {chess.WHITE: "White", chess.BLACK: "Black"}
+
+
+def perfect_line(board: chess.Board, max_plies: int = 12) -> list[dict]:
+    """Best play for both sides from `board` (tablebase), until mate/stalemate/promotion+1 or max_plies."""
+    b = board.copy(stack=False)
+    out: list[dict] = []
+    promoted_at = None
+    for i in range(max_plies):
+        if b.is_game_over() or not tb.in_range(b):
+            break
+        m = best_reply(b)
+        if m is None:
+            break
+        label = f"{b.fullmove_number}." if b.turn == chess.WHITE else f"{b.fullmove_number}..."
+        out.append({"uci": m.uci(), "san": b.san(m), "label": label})
+        if m.promotion:
+            promoted_at = i
+        b.push(m)
+        if promoted_at is not None and i >= promoted_at + 1:
+            break
+    return out
+
+
+def _opposition(b: chess.Board) -> bool:
+    """Kings on the same file or rank with exactly one square between them."""
+    wk, bk = b.king(chess.WHITE), b.king(chess.BLACK)
+    if wk is None or bk is None:
+        return False
+    df = abs(chess.square_file(wk) - chess.square_file(bk))
+    dr = abs(chess.square_rank(wk) - chess.square_rank(bk))
+    return (df == 0 and dr == 2) or (dr == 0 and df == 2)
+
+
+def line_text(line: list[dict]) -> str:
+    """'2.Kf6 Kd7 3.Kf7' (numbers before White's moves, and before a first Black move)."""
+    parts = []
+    for i, x in enumerate(line):
+        black = x["label"].endswith("...")
+        parts.append(x["san"] if black and i > 0 else f"{x['label']}{x['san']}")
+    return " ".join(parts)
+
+
+def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: bool) -> list[str]:
+    """Plain-language reasons, computed from the position and the perfect lines (no guessing).
+    kept=True: explain why your (only) move works. kept=False: why it fails and why `keeper` holds."""
+    me, opp = board.turn, not board.turn
+    reasons: list[str] = []
+    san = board.san(move)
+    good = move if kept else keeper
+
+    # what the right move does
+    if good is not None:
+        g_san = board.san(good)
+        gb = board.copy(stack=False)
+        gb.push(good)
+        if board.is_capture(good):
+            victim = board.piece_at(good.to_square)
+            name = NAMES.get(victim.piece_type, "piece") if victim else "pawn"
+            free = not board.is_attacked_by(opp, good.to_square)
+            reasons.append(f"The {name} on {chess.square_name(good.to_square)} was "
+                           f"{'undefended' if free else 'capturable'}: {g_san} wins it.")
+            if gb.is_insufficient_material():
+                reasons.append("With not enough material left to mate, that's an immediate draw.")
+        elif board.piece_type_at(good.from_square) == chess.KING and _opposition(gb):
+            reasons.append(f"{g_san} takes the opposition: the kings face each other with one square between and "
+                           f"{SIDE[opp]} has to move, so {SIDE[opp]}'s king must give way.")
+        if gb.is_stalemate():
+            reasons.append(f"{g_san} is stalemate: {SIDE[opp]} has no legal move and isn't in check.")
+    if kept:
+        return reasons
+
+    # what goes wrong after the move you played
+    after = board.copy(stack=False)
+    after.push(move)
+    if after.is_stalemate():
+        return reasons + [f"{san} is stalemate: {SIDE[opp]} has no legal move and isn't in check, so it's only a draw."]
+    line = perfect_line(after)
+    if not line:
+        return reasons
+    promo = next((i for i, x in enumerate(line) if "=" in x["san"]), None)
+    b = after.copy(stack=False)
+    for i, x in enumerate(line):
+        mv = chess.Move.from_uci(x["uci"])
+        if promo is not None and i < promo and b.turn != me and b.piece_type_at(mv.from_square) == chess.KING:
+            target = chess.Move.from_uci(line[promo]["uci"]).to_square
+            if chess.square_distance(mv.to_square, target) == 1:
+                reasons.append(f"Then {SIDE[opp]}'s king reaches {chess.square_name(mv.to_square)}, guarding the queening "
+                               f"square {chess.square_name(target)}, and the pawn can't be stopped.")
+                break
+        b.push(mv)
+    end = after.copy(stack=False)
+    for x in line:
+        end.push(chess.Move.from_uci(x["uci"]))
+    text = line_text(line)
+    if end.is_stalemate():
+        reasons.append(f"Best play after {san} ends in stalemate: {text}.")
+    elif end.is_checkmate():
+        reasons.append(f"Best play after {san} ends in checkmate: {text}.")
+    elif promo is not None:
+        who = SIDE[opp] if promo % 2 == 0 else SIDE[me]
+        reasons.append(f"Best play after {san}: {text}. {who} promotes.")
+    else:
+        reasons.append(f"Best play after {san}: {text}.")
+    return reasons
+
+
 def grade(board: chess.Board, move: chess.Move) -> dict:
     """Exact verdict on `move` in a tablebase position, from the mover's point of view."""
     results = tb.move_results(board)
@@ -151,7 +261,21 @@ def grade(board: chess.Board, move: chess.Move) -> dict:
     kept = played is not None and tb.simple(played) == tb.simple(best)
     rm = ranked_moves(board)
     fastest = rm[0][0] if rm else None
+    keeper = next((m for m, r, _ in rm if tb.simple(r) == tb.simple(best)), None)
+    after = board.copy(stack=False)
+    after.push(move)
+    line_after = perfect_line(after)
+    line_keeper = []
+    if keeper is not None and not kept:
+        kb = board.copy(stack=False)
+        kb.push(keeper)
+        line_keeper = [{"uci": keeper.uci(), "san": board.san(keeper),
+                        "label": f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}..."},
+                       *perfect_line(kb, 8)]
+    reasons = why(board, move, keeper if not kept else None, kept) if (not kept or len(keepers) == 1) else []
     return {
+        "fen_before": board.fen(), "line_after": line_after, "line_keeper": line_keeper, "reasons": reasons,
+        "keeper": keeper.uci() if keeper else None,
         "san": board.san(move), "uci": move.uci(),
         "before": tb.simple(best), "after": tb.simple(played), "kept": kept,
         "only_move": kept and len(keepers) == 1 and tb.simple(best) != "loss",

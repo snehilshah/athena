@@ -140,7 +140,12 @@ export interface EndgameMistake {
   game_id: string; end_time: number | null; opponent: string; fen: string; you: Side; label: string
   played: string; from: string; to: string; keepers: string[]; goal: 'win' | 'draw'
 }
-export interface EgGrade { san: string; uci: string; before: string; after: string | null; kept: boolean; only_move: boolean; keepers: string[]; best_san: string | null }
+export interface EgLineMove { uci: string; san: string; label: string }
+export interface EgGrade {
+  san: string; uci: string; before: string; after: string | null; kept: boolean; only_move: boolean; keepers: string[]
+  best_san: string | null; fen_before: string; keeper: string | null; reasons: string[]
+  line_after: EgLineMove[]; line_keeper: EgLineMove[]
+}
 export interface EgReply { uci: string; san: string; fen: string }
 export interface EgMoveResult { grade: EgGrade; fen: string; status: 'ongoing' | 'solved' | 'failed'; reply: EgReply | null }
 

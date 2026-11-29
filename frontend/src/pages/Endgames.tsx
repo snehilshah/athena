@@ -5,8 +5,9 @@ import type { Key } from '@lichess-org/chessground/types'
 import { CheckCircle2, CircleX, Lightbulb, Loader2, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type EgGrade, type EndgameMistake, type Lesson, type Side } from '@/api'
-import { inCheck, isPromotion, legalDests, sideToMove, uciKeys } from '@/chess'
+import { inCheck, isPromotion, legalDests, playLine, sideToMove, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
+import { LineChips, type Preview } from '@/components/LineChips'
 import { PromotionDialog } from '@/components/PromotionDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -57,6 +58,7 @@ export function EndgamesPage() {
   const [hint, setHint] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: Key; to: Key } | null>(null)
   const [solved, setSolved] = useState(loadSolved)
+  const [preview, setPreview] = useState<Preview | null>(null)
 
   useEffect(() => {
     api.lessons().then(setLessons).catch((e) => toast.error(e.message))
@@ -84,6 +86,7 @@ export function EndgamesPage() {
     setState('ongoing')
     setYourMoves(0)
     setHint(null)
+    setPreview(null)
     replaceQuery({ drill: d.key })
     if (sideToMove(d.fen) !== d.you) opponentMoves(d.fen)
   }, [opponentMoves])
@@ -101,6 +104,7 @@ export function EndgamesPage() {
     if (!drill) return
     setBusy(true)
     setHint(null)
+    setPreview(null)
     const before = fen
     try {
       const r = await api.egMove({ fen: before, uci, you: drill.you, goal: drill.goal, your_moves: yourMoves, hold: drill.hold })
@@ -140,6 +144,7 @@ export function EndgamesPage() {
       return h.slice(0, Math.max(1, i + 1))
     })
     setGrade(null)
+    setPreview(null)
     setYourMoves((n) => Math.max(0, n - 1))
     setState('ongoing')
   }
@@ -150,10 +155,38 @@ export function EndgamesPage() {
   }
 
   const shapes: DrawShape[] = useMemo(() => {
-    if (!hint) return []
+    if (preview?.compare) {
+      const [po, pd] = uciKeys(preview.compare.played)
+      const [bo, bd] = uciKeys(preview.compare.best)
+      return [{ orig: po, dest: pd, brush: 'red' }, { orig: bo, dest: bd, brush: 'green' }]
+    }
+    if (!hint || preview) return []
     const [o, d] = uciKeys(hint)
     return [{ orig: o, dest: d, brush: 'green' }]
-  }, [hint])
+  }, [hint, preview])
+
+  // a clicked line takes over the board until Esc / "back to the drill"
+  const pv = useMemo(() => {
+    if (!preview) return null
+    const st = preview.idx >= 0 ? playLine(preview.base, preview.ucis)[preview.idx] : null
+    return { fen: st?.fen ?? preview.base, last: st?.uci }
+  }, [preview])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!preview) return
+      const len = playLine(preview.base, preview.ucis).length
+      if (e.key === 'ArrowRight') setPreview({ ...preview, idx: Math.min(len - 1, preview.idx + 1), compare: undefined })
+      else if (e.key === 'ArrowLeft') setPreview({ ...preview, idx: Math.max(-1, preview.idx - 1), compare: undefined })
+      else if (e.key === 'Escape') setPreview(null)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
+
+  const afterFen = grade ? playLine(grade.fen_before, [grade.uci])[0]?.fen : undefined
 
   const byCat = useMemo(() => {
     const m = new Map<string, Lesson[]>()
@@ -198,18 +231,25 @@ export function EndgamesPage() {
       {/* board */}
       <div className="flex min-w-0 flex-1 flex-col items-center gap-3 p-4">
         <div className="w-full max-w-[min(100%,calc(100vh-11rem))]">
-          <Board fen={fen} orientation={drill?.you ?? 'white'} lastMove={current?.last ? uciKeys(current.last) : undefined}
-            shapes={shapes} check={inCheck(fen)} movable={movable} />
+          <Board fen={pv?.fen ?? fen} orientation={drill?.you ?? 'white'}
+            lastMove={pv ? (pv.last ? uciKeys(pv.last) : undefined) : current?.last ? uciKeys(current.last) : undefined}
+            shapes={shapes} check={inCheck(pv?.fen ?? fen)} movable={pv ? undefined : movable} />
         </div>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="sm" disabled={busy || history.length <= 1} onClick={takeBack}><Undo2 /> Take back</Button>
           <Button variant="outline" size="sm" disabled={busy || !drill} onClick={() => drill && start(drill)}><RotateCcw /> Restart</Button>
           <Button variant="outline" size="sm" disabled={!canMove} onClick={showHint}><Lightbulb /> Hint</Button>
         </div>
+        {preview && (
+          <div className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-sm">
+            Showing: <b>{preview.title}</b> — ← → to step
+            <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>Back to the drill (Esc)</Button>
+          </div>
+        )}
       </div>
 
       {/* lesson + feedback */}
-      <div className="flex w-[24rem] shrink-0 flex-col gap-3 p-4 pl-0">
+      <div className="flex w-[24rem] shrink-0 flex-col gap-3 overflow-y-auto p-4 pl-0">
         {drill && (
           <div className="space-y-2 rounded-lg border bg-card p-4">
             <div className="text-xs text-muted-foreground">{drill.subtitle}</div>
@@ -246,6 +286,7 @@ export function EndgamesPage() {
                   <b className="font-mono">{grade.san}</b> keeps {RESULT_WORD[grade.before]}.
                   {grade.only_move && <> <b className="text-judge-only">The only move that does!</b></>}
                   {!grade.only_move && grade.best_san && grade.best_san !== grade.san && <> Fastest was <span className="font-mono">{grade.best_san}</span>.</>}
+                  {grade.reasons.map((r, i) => <span key={i} className="mt-1 block text-muted-foreground">{r}</span>)}
                 </span>
               </div>
             ) : (
@@ -257,6 +298,27 @@ export function EndgamesPage() {
                     {' '}Moves that kept it: <span className="font-mono">{grade.keepers.join(', ')}</span>.
                   </span>
                 </div>
+                {grade.reasons.length > 0 && (
+                  <ul className="space-y-1.5 leading-relaxed">
+                    {grade.reasons.map((r, i) => (
+                      <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{r}</span></li>
+                    ))}
+                  </ul>
+                )}
+                {grade.keeper && (
+                  <Button variant="outline" size="sm" className="h-auto w-full justify-start py-1.5 whitespace-normal"
+                    onClick={() => setPreview({ title: 'Before your move', base: grade.fen_before, ucis: [], idx: -1,
+                      compare: { played: grade.uci, best: grade.keeper! } })}>
+                    Show the position before: <span className="text-judge-blunder">{grade.san}</span> vs{' '}
+                    <span className="text-judge-best">{grade.keepers[0]}</span>
+                  </Button>
+                )}
+                {afterFen && (
+                  <LineChips title={`What happens after ${grade.san} (perfect play)`} base={afterFen}
+                    ucis={grade.line_after.map((x) => x.uci)} preview={preview} onPreview={setPreview} />
+                )}
+                <LineChips title={`With ${grade.keepers[0]} instead`} base={grade.fen_before}
+                  ucis={grade.line_keeper.map((x) => x.uci)} preview={preview} onPreview={setPreview} />
                 {state === 'ongoing' && (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={takeBack}><Undo2 /> Take back and retry</Button>

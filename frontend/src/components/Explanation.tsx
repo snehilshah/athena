@@ -1,18 +1,11 @@
 import type { MoveExplanation } from '@/api'
-import { playLine } from '@/chess'
+import { LineChips as Line, type Preview } from '@/components/LineChips'
 import { FlaskConical } from 'lucide-react'
 import { JUDGEMENT } from '@/judgement'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
-export interface Preview {
-  title: string
-  base: string // FEN the line starts from
-  ucis: string[]
-  idx: number // -1 = base position, else index of the last shown move in the line
-  compare?: { played: string; best: string } // arrows drawn on the base position
-}
+export type { Preview } from '@/components/LineChips'
 
 interface Props {
   m: MoveExplanation | null
@@ -22,28 +15,6 @@ interface Props {
   /** Offer "try a different move here" (opens the position before this move in Explore). */
   onTryInstead?: () => void
   emptyText?: string
-}
-
-function Line({ title, base, ucis, preview, onPreview }: {
-  title: string; base: string; ucis: string[]; preview: Preview | null; onPreview: Props['onPreview']
-}) {
-  const steps = playLine(base, ucis)
-  if (!steps.length) return null
-  const active = preview?.base === base && preview.title === title
-  return (
-    <div className="space-y-1.5">
-      <div className="text-xs font-medium text-muted-foreground">{title}</div>
-      <div className="flex flex-wrap gap-1">
-        {steps.map((s, i) => (
-          <button key={i} onClick={() => onPreview({ title, base, ucis, idx: i })}
-            className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs transition-colors hover:bg-accent',
-              active && preview!.idx === i && 'border-primary bg-primary/20')}>
-            {s.label && <span className="mr-0.5 text-muted-foreground">{s.label}</span>}{s.san}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 function WinBar({ v }: { v: number }) {
