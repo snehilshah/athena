@@ -171,6 +171,12 @@
   background-repeat: repeat !important;
 }
 cg-board square.last-move { background-color: var(--board-highlight); }
+/* legal-move hints (chessground's theme file normally provides these): a dot on empty squares, a ring on captures */
+cg-board square.selected { background-color: var(--board-highlight); }
+cg-board square.move-dest { background: radial-gradient(rgba(40, 40, 20, 0.38) 19%, rgba(0, 0, 0, 0) 20%); }
+cg-board square.move-dest:hover { background: rgba(40, 40, 20, 0.22); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(40, 40, 20, 0.38) 80%); }
+cg-board square.oc.move-dest:hover { background: rgba(40, 40, 20, 0.22); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(234, 105, 98, 1) 0%, rgba(234, 105, 98, 0.6) 30%, rgba(234, 105, 98, 0) 75%); }
 /* Coordinate labels sit inside the edge squares; each takes the opposite colour of its square.
    White at the bottom: a1 (odd label) is a dark square. Flipped: the first label lands on a light square. */

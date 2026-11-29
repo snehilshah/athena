@@ -119,6 +119,7 @@ class ImportPgn(BaseModel):
 class AnalyseReq(BaseModel):
     fen: str
     multipv: int = 3
+    engine: bool = True   # False: tablebase/opening info only (no CPU)
 
 
 class NodeReq(BaseModel):
@@ -272,7 +273,7 @@ def analyse(body: AnalyseReq) -> dict:
                  "tablebase": None, "game_over": None}
     if board.is_game_over():
         out["game_over"] = board.result(claim_draw=True)
-    else:
+    elif body.engine:
         lines = engine_service.analyse(board, multipv=max(1, min(5, body.multipv)))
         out["lines"] = [_line_json(board, l) for l in lines]
     if op := openings.lookup(board):
@@ -525,6 +526,42 @@ def eg_hint(body: FenReq) -> dict:
     best = rm[0]
     keepers = [board.san(m) for m, r, _ in rm if tb.simple(r) == tb.simple(best[1])]
     return {"best": {"uci": best[0].uci(), "san": board.san(best[0])}, "result": tb.simple(best[1]), "keepers": keepers[:8]}
+
+
+class EgGradeReq(BaseModel):
+    fen: str
+    uci: str
+
+
+@app.post("/api/endgames/grade")
+def eg_grade(body: EgGradeReq) -> dict:
+    """Free analysis: grade a move for whichever side is to move (no opponent reply)."""
+    board = _tb_board(body.fen)
+    try:
+        move = chess.Move.from_uci(body.uci)
+    except ValueError as ex:
+        raise HTTPException(400, "Bad move") from ex
+    if move not in board.legal_moves:
+        raise HTTPException(400, "Illegal move")
+    g = endgames.grade(board, move)
+    board.push(move)
+    return {"grade": g, "fen": board.fen()}
+
+
+@app.post("/api/endgames/position")
+def eg_position(body: FenReq) -> dict:
+    """Free analysis: exact result of the position and of every legal move (best first)."""
+    board = _tb_board(body.fen)
+    over = None
+    if board.is_checkmate():
+        over = "checkmate"
+    elif board.is_stalemate():
+        over = "stalemate"
+    elif board.is_insufficient_material():
+        over = "insufficient material"
+    moves = [{"uci": m.uci(), "san": board.san(m), "result": tb.simple(r)} for m, r, _ in endgames.ranked_moves(board)]
+    return {"turn": "white" if board.turn == chess.WHITE else "black", "game_over": over,
+            "result": moves[0]["result"] if moves else None, "moves": moves}
 
 
 # ---------------------------------------------------------------- frontend (built files)

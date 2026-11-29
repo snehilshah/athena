@@ -143,10 +143,14 @@ export interface EndgameMistake {
 export interface EgLineMove { uci: string; san: string; label: string }
 export interface EgGrade {
   san: string; uci: string; before: string; after: string | null; kept: boolean; only_move: boolean; keepers: string[]
-  best_san: string | null; fen_before: string; keeper: string | null; reasons: string[]
+  best_san: string | null; fen_before: string; keeper: string | null; punish_reasons: string[]; answer_reasons: string[]
   line_after: EgLineMove[]; line_keeper: EgLineMove[]
 }
 export interface EgReply { uci: string; san: string; fen: string }
+export interface EgPosition {
+  turn: Side; game_over: string | null; result: 'win' | 'draw' | 'loss' | null
+  moves: { uci: string; san: string; result: 'win' | 'draw' | 'loss' }[]
+}
 export interface EgMoveResult { grade: EgGrade; fen: string; status: 'ongoing' | 'solved' | 'failed'; reply: EgReply | null }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -178,6 +182,10 @@ export const api = {
   egMove: (body: { fen: string; uci: string; you: Side; goal: string; your_moves: number; hold: number }) =>
     call<EgMoveResult>('/api/endgames/move', { method: 'POST', body: JSON.stringify(body) }),
   egReply: (fen: string) => call<{ reply: EgReply | null }>('/api/endgames/reply', { method: 'POST', body: JSON.stringify({ fen }) }),
+  egGrade: (fen: string, uci: string) => call<{ grade: EgGrade; fen: string }>(
+    '/api/endgames/grade', { method: 'POST', body: JSON.stringify({ fen, uci }) }),
+  egPosition: (fen: string, signal?: AbortSignal) => call<EgPosition>(
+    '/api/endgames/position', { method: 'POST', body: JSON.stringify({ fen }), signal }),
   egHint: (fen: string) => call<{ best: { uci: string; san: string } | null; result?: string; keepers: string[] }>(
     '/api/endgames/hint', { method: 'POST', body: JSON.stringify({ fen }) }),
   analyse: (fen: string, signal?: AbortSignal) =>

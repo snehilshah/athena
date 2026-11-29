@@ -201,11 +201,13 @@ def line_text(line: list[dict]) -> str:
     return " ".join(parts)
 
 
-def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: bool) -> list[str]:
+def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: bool) -> dict[str, list[str]]:
     """Plain-language reasons, computed from the position and the perfect lines (no guessing).
-    kept=True: explain why your (only) move works. kept=False: why it fails and why `keeper` holds."""
+    Returns {"punish": how the opponent exploits your move, "answer": what the right move does}.
+    The answer is kept separate so the UI can hide it like a spoiler."""
     me, opp = board.turn, not board.turn
-    reasons: list[str] = []
+    reasons: list[str] = []      # answer
+    punish: list[str] = []
     san = board.san(move)
     good = move if kept else keeper
 
@@ -228,16 +230,18 @@ def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: b
         if gb.is_stalemate():
             reasons.append(f"{g_san} is stalemate: {SIDE[opp]} has no legal move and isn't in check.")
     if kept:
-        return reasons
+        return {"punish": [], "answer": reasons}
 
     # what goes wrong after the move you played
     after = board.copy(stack=False)
     after.push(move)
     if after.is_stalemate():
-        return reasons + [f"{san} is stalemate: {SIDE[opp]} has no legal move and isn't in check, so it's only a draw."]
+        return {"punish": [f"{san} is stalemate: {SIDE[opp]} has no legal move and isn't in check, so it's only a draw."],
+                "answer": reasons}
     line = perfect_line(after)
     if not line:
-        return reasons
+        return {"punish": [], "answer": reasons}
+    punish.append(f"{SIDE[opp]}'s best answer is {line[0]['label']}{line[0]['san']}.")
     promo = next((i for i, x in enumerate(line) if "=" in x["san"]), None)
     b = after.copy(stack=False)
     for i, x in enumerate(line):
@@ -245,7 +249,7 @@ def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: b
         if promo is not None and i < promo and b.turn != me and b.piece_type_at(mv.from_square) == chess.KING:
             target = chess.Move.from_uci(line[promo]["uci"]).to_square
             if chess.square_distance(mv.to_square, target) == 1:
-                reasons.append(f"Then {SIDE[opp]}'s king reaches {chess.square_name(mv.to_square)}, guarding the queening "
+                punish.append(f"Then {SIDE[opp]}'s king reaches {chess.square_name(mv.to_square)}, guarding the queening "
                                f"square {chess.square_name(target)}, and the pawn can't be stopped.")
                 break
         b.push(mv)
@@ -254,15 +258,15 @@ def why(board: chess.Board, move: chess.Move, keeper: chess.Move | None, kept: b
         end.push(chess.Move.from_uci(x["uci"]))
     text = line_text(line)
     if end.is_stalemate():
-        reasons.append(f"Best play after {san} ends in stalemate: {text}.")
+        punish.append(f"Best play after {san} ends in stalemate: {text}.")
     elif end.is_checkmate():
-        reasons.append(f"Best play after {san} ends in checkmate: {text}.")
+        punish.append(f"Best play after {san} ends in checkmate: {text}.")
     elif promo is not None:
         who = SIDE[opp] if promo % 2 == 0 else SIDE[me]
-        reasons.append(f"Best play after {san}: {text}. {who} promotes.")
+        punish.append(f"Best play after {san}: {text}. {who} promotes.")
     else:
-        reasons.append(f"Best play after {san}: {text}.")
-    return reasons
+        punish.append(f"Best play after {san}: {text}.")
+    return {"punish": punish, "answer": reasons}
 
 
 def grade(board: chess.Board, move: chess.Move) -> dict:
@@ -285,9 +289,10 @@ def grade(board: chess.Board, move: chess.Move) -> dict:
         line_keeper = [{"uci": keeper.uci(), "san": board.san(keeper),
                         "label": f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}..."},
                        *perfect_line(kb, 8)]
-    reasons = why(board, move, keeper if not kept else None, kept) if (not kept or len(keepers) == 1) else []
+    w = why(board, move, keeper if not kept else None, kept) if (not kept or len(keepers) == 1) else {"punish": [], "answer": []}
     return {
-        "fen_before": board.fen(), "line_after": line_after, "line_keeper": line_keeper, "reasons": reasons,
+        "fen_before": board.fen(), "line_after": line_after, "line_keeper": line_keeper,
+        "punish_reasons": w["punish"], "answer_reasons": w["answer"],
         "keeper": keeper.uci() if keeper else None,
         "san": board.san(move), "uci": move.uci(),
         "before": tb.simple(best), "after": tb.simple(played), "kept": kept,
