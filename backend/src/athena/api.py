@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, chesscom, db, endgames, explorer, openings, repertoire, tactics
+from . import ai, chesscom, db, elite, endgames, explorer, openings, plans, repertoire, tactics
 from . import tablebase as tb
 from .maia import maia
 from .config import settings
@@ -536,8 +536,8 @@ def opening_node(body: NodeReq) -> dict:
     def row(uci: str) -> dict:
         if uci not in rows:
             m = chess.Move.from_uci(uci)
-            rows[uci] = {"uci": uci, "san": board.san(m), "you": None, "masters": None, "band": None, "engine": None,
-                         "tags": []}
+            rows[uci] = {"uci": uci, "san": board.san(m), "you": None, "masters": None, "band": None, "elite": None,
+                         "engine": None, "tags": []}
         return rows[uci]
 
     if node:
@@ -547,6 +547,9 @@ def opening_node(body: NodeReq) -> dict:
         row(m["uci"])["masters"] = {k: m[k] for k in ("share", "score", "games")}
     for m in (band or [])[:8]:
         row(m["uci"])["band"] = {k: m[k] for k in ("share", "score", "games")}
+    strong = elite.moves(board)
+    for m in strong[:8]:
+        row(m["uci"])["elite"] = {k: m[k] for k in ("share", "score", "games")}
     for i, l in enumerate(lines):
         r = row(l.move.uci())
         r["engine"] = {"eval": format_cp(l.cp if board.turn == chess.WHITE else -l.cp), "win": round(l.win, 1), "rank": i + 1}
@@ -604,6 +607,40 @@ def opening_node(body: NodeReq) -> dict:
         "eval": format_cp(best.cp if board.turn == chess.WHITE else -best.cp) if best else None,
         "white_win": round(best.win if board.turn == chess.WHITE else 100 - best.win, 1) if best else None,
         "band_available": band is not None, "masters_games": sum(m["games"] for m in masters),
+        "elite_available": elite.available(), "elite_games": sum(m["games"] for m in strong),
+    }
+
+
+def _named(moves: list[str]) -> tuple[openings.Opening | None, bool]:
+    """The opening this line is in: the position's own name, else the last named position on the way here.
+    Second value: True if the exact position has the name."""
+    b, last = chess.Board(), None
+    for u in moves:
+        b.push(chess.Move.from_uci(u))
+        if o := openings.lookup(b):
+            last = o
+    here = openings.lookup(b)
+    return (here, True) if here else (last, False)
+
+
+@app.post("/api/openings/plan")
+def opening_plan(body: NodeReq) -> dict:
+    """What each side is aiming for here (written per opening), and how strong players usually carry on."""
+    board, _ = _play(body.moves)
+    op, _exact = _named(body.moves)
+    p = plans.plan_for(op.name) if op else None
+    line = elite.main_line(board, plies=10) if elite.available() else []
+    steps, b = [], board.copy()
+    for m in line:
+        steps.append({"uci": m.uci(), "san": b.san(m), "side": "white" if b.turn else "black",
+                      "label": f"{b.fullmove_number}." if b.turn == chess.WHITE else (f"{b.fullmove_number}…" if not steps else "")})
+        b.push(m)
+    here = elite.moves(board)
+    return {
+        "opening": op.name if op else None,
+        "plan_for": p[0] if p else None,
+        "white": p[1] if p else [], "black": p[2] if p else [],
+        "line": steps, "elite_available": elite.available(), "elite_games": sum(m["games"] for m in here),
     }
 
 

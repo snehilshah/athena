@@ -211,3 +211,36 @@ def test_endgame_fastest_ties_and_mate_counts():
     assert slow["kept"] and not slow["fastest"]
     assert slow["best_mate_in"] < slow["mate_in"]
     assert slow["line_fastest"][0]["san"] in slow["fastest_sans"]
+
+
+def test_opening_plans_pick_most_specific_name():
+    from athena import plans
+    assert plans.plan_for("Caro-Kann Defense: Advance Variation, Short Variation")[0] == "Caro-Kann Defense: Advance Variation"
+    assert plans.plan_for("Queen's Pawn Game: London System")[0] == "London System"
+    assert plans.plan_for("King's Gambit Accepted: Fischer Defense")[0] == "King's Gambit"
+    assert plans.plan_for("Mieses Opening") is None
+    for name, (w, b) in plans.PLANS.items():
+        assert w and b, name
+        assert all(len(t) <= 90 for t in w + b), name  # short lines only
+
+
+def test_elite_index_counts_positions_across_move_orders(tmp_path, monkeypatch):
+    import zipfile
+    from athena import elite
+    pgn = "".join(f'[Event "x"]\n[Result "{r}"]\n\n{moves} {r}\n\n' for r, moves in [
+        ("1-0", "1. d4 Nf6 2. c4 e6 3. Nc3"), ("0-1", "1. c4 e6 2. d4 Nf6 3. Nc3"), ("1/2-1/2", "1. d4 Nf6 2. c4 e6 3. Nf3"),
+    ])
+    d = tmp_path / "elite"
+    d.mkdir()
+    with zipfile.ZipFile(d / "lichess_elite_2025-01.zip", "w") as z:
+        z.writestr("lichess_elite_2025-01.pgn", pgn)
+    monkeypatch.setattr(elite, "settings", lambda: type("S", (), {"elite_dir": d, "data_dir": tmp_path})())
+    monkeypatch.setattr(elite, "MIN_GAMES", 1)
+    assert elite.build(progress=lambda m: None)["games"] == 3
+    b = chess.Board()
+    for san in ["d4", "Nf6", "c4", "e6"]:
+        b.push_san(san)
+    ms = {m["san"]: m for m in elite.moves(b)}  # reached by both move orders
+    assert ms["Nc3"]["games"] == 2 and ms["Nf3"]["games"] == 1
+    assert ms["Nc3"]["score"] == 50.0  # one White win, one loss
+    assert [m.uci() for m in elite.main_line(chess.Board(), min_games=1)][:1] == ["d2d4"]

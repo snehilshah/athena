@@ -1,4 +1,4 @@
-"""Command line: `athena doctor | sync | games | review | explain`."""
+"""Command line: `athena doctor | sync | games | review | explain | elite | serve | mcp`."""
 
 from __future__ import annotations
 
@@ -54,6 +54,9 @@ def doctor() -> None:
     rows.append(("Opening names", any(s.openings_dir.glob("*.tsv")), str(s.openings_dir)))
     rows.append(("Maia models", any(s.maia_dir.glob("*.pb.gz")), f"{len(list(s.maia_dir.glob('*.pb.gz')))} files"))
     rows.append(("Elite games", any(s.elite_dir.glob("*.zip")), f"{len(list(s.elite_dir.glob('*.zip')))} months"))
+    from . import elite
+    ei = elite.info()
+    rows.append(("Elite index", ei is not None, f"{int(ei['games']):,} games ({ei['months']})" if ei else "run `athena elite`"))
     rows.append(("Puzzles", s.puzzles_file.exists(), str(s.puzzles_file.name)))
     rows.append(("Player", bool(s.chesscom_username), s.chesscom_username or "set [player] in athena.toml"))
     t = Table(show_header=False, box=None)
@@ -210,6 +213,17 @@ def explain(fen: str = typer.Argument(..., help="Position (FEN) before the move"
     e = explain_move(board, mv, before, after, ply=(board.fullmove_number - 1) * 2 + (0 if board.turn else 1) + 1)
     label = f"{board.fullmove_number}." if board.turn == chess.WHITE else f"{board.fullmove_number}..."
     _print_move(MoveReview(0, board.turn, label, board.fen(), mv.uci(), "", e))
+
+
+@app.command("elite")
+def elite_index() -> None:
+    """Index the Lichess Elite zips (data/elite) into data/elite.db: moves strong players chose per position."""
+    import os
+    from . import elite
+    os.nice(settings().nice)
+    con.print(f"Reading {len(list(settings().elite_dir.glob('*.zip')))} months of games (about 3 minutes each)…")
+    r = elite.build(progress=lambda m: con.print(f"  {m}"))
+    con.print(f"[green]Done[/]: {r['games']:,} games, {r['rows']:,} moves kept, {r['seconds']}s → {elite.db_path()}")
 
 
 @app.command()

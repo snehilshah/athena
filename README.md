@@ -33,6 +33,7 @@ First time, or after UI changes: `pnpm --dir frontend install && pnpm --dir fron
 ./athena review game.pgn  # any PGN file   (or `-` to paste a PGN, then Ctrl-D)
 ./athena explain "<FEN>" Nf3   # explain one move in any position
 ./athena doctor           # check engine, tablebases, data files
+./athena elite            # index the Lichess Elite zips in data/elite (once, ~15 min) for the Elite move list + plans
 ```
 
 ## How to read a review

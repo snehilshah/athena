@@ -4,11 +4,12 @@ import { cn } from '@/lib/utils'
 import { Fig } from '@/components/San'
 
 /** Where the move list comes from. One source at a time, picked by you. */
-export type MoveSource = 'engine' | 'masters' | 'mine'
-export const SOURCES: { id: MoveSource; label: string }[] = [
-  { id: 'engine', label: 'Engine' },
-  { id: 'masters', label: 'Masters' },
-  { id: 'mine', label: 'Your games' },
+export type MoveSource = 'engine' | 'masters' | 'elite' | 'mine'
+export const SOURCES: { id: MoveSource; label: string; title: string }[] = [
+  { id: 'engine', label: 'Engine', title: 'Stockfish: the best moves' },
+  { id: 'masters', label: 'Masters', title: 'Games of top players over the board (online)' },
+  { id: 'elite', label: 'Elite', title: 'Lichess games of players rated about 2400+ (offline)' },
+  { id: 'mine', label: 'Your games', title: 'What you played in your own games' },
 ]
 
 const dash = <span className="text-muted-foreground">—</span>
@@ -49,12 +50,17 @@ export function RepertoireTable({ node, source, onPlay }: { node: OpeningNode; s
       .sort((a, b) => (b.masters?.share ?? 0) - (a.masters?.share ?? 0) || (b.band?.share ?? 0) - (a.band?.share ?? 0)).slice(0, 8)
     cols = ['Move', 'Masters', theirs ? 'Your level' : '']
     cells = (m) => [m.masters ? `${Math.round(m.masters.share)}%` : dash, theirs ? (m.band ? `${Math.round(m.band.share)}%` : dash) : null]
+  } else if (source === 'elite') {
+    rows = node.moves.filter((m) => m.elite).sort((a, b) => b.elite!.games - a.elite!.games).slice(0, 8)
+    cols = ['Move', 'Played', 'Score']
+    cells = (m) => [m.elite!.share < 1 ? '<1%' : `${Math.round(m.elite!.share)}%`, m.elite!.score === null ? dash : <span title={`${m.elite!.games.toLocaleString()} games`}>{Math.round(m.elite!.score)}%</span>]
   } else {
     rows = node.moves.filter((m) => m.you).sort((a, b) => b.you!.games - a.you!.games).slice(0, 8)
     cols = ['Move', 'Games', 'Your score']
     cells = (m) => [m.you!.games, <ScoreText score={m.you!.score} />]
   }
-  const empty = source === 'engine' ? 'Engine is thinking…' : source === 'masters' ? 'No master games here.' : 'Not in your games.'
+  const empty = source === 'engine' ? 'Engine is thinking…' : source === 'masters' ? 'No master games here.'
+    : source === 'elite' ? (node.elite_available ? 'No elite games here.' : 'Elite games not indexed yet.') : 'Not in your games.'
 
   return (
     <Table className="table-fixed">

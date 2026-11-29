@@ -117,6 +117,7 @@ export interface OpeningMove {
   you: { games: number; score: number } | null
   masters: StatCell | null
   band: StatCell | null
+  elite: StatCell | null
   engine: { eval: string; win: number; rank: number | null } | null
   tags: string[]
 }
@@ -154,6 +155,19 @@ export interface OpeningNode {
   band_available: boolean
   white_win: number | null
   masters_games: number
+  elite_available: boolean
+  elite_games: number
+}
+
+/** What each side aims for in this opening, and how strong players usually carry on from here. */
+export interface OpeningPlan {
+  opening: string | null
+  plan_for: string | null
+  white: string[]
+  black: string[]
+  line: { uci: string; san: string; side: Side; label: string }[]
+  elite_available: boolean
+  elite_games: number
 }
 
 export interface MaiaMove { uci: string; san: string; p: number }
@@ -223,6 +237,8 @@ export const api = {
   myOpenings: () => call<MyOpening[]>('/api/openings/mine'),
   openingNode: (color: Side, moves: string[], signal?: AbortSignal) =>
     call<OpeningNode>('/api/openings/node', { method: 'POST', body: JSON.stringify({ color, moves }), signal }),
+  openingPlan: (color: Side, moves: string[], signal?: AbortSignal) =>
+    call<OpeningPlan>('/api/openings/plan', { method: 'POST', body: JSON.stringify({ color, moves }), signal }),
   maia: (moves: string[], rating: number) =>
     call<MaiaMove[]>('/api/maia', { method: 'POST', body: JSON.stringify({ moves, rating }) }),
   syncMonths: (months: number) => call<{ added: number }>(`/api/games/sync?months=${months}`, { method: 'POST' }),

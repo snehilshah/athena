@@ -4,7 +4,7 @@ import type { Key } from '@lichess-org/chessground/types'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CircleX, FlipVertical2, Loader2, Play, RotateCcw, Search, Square, Undo2, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningWhy, type Side } from '@/api'
+import { api, type MoveExplanation, type MyOpening, type OpeningNode, type OpeningPlan, type OpeningWhy, type Side } from '@/api'
 import { inCheck, isPromotion, legalDests, playLine, sideToMove, START_FEN, uciKeys } from '@/chess'
 import { Board } from '@/components/Board'
 import { EvalBar } from '@/components/EvalBar'
@@ -126,6 +126,18 @@ export function OpeningsPage() {
     api.openingWhy(shown, usual, ctl.signal).then(setWhy).catch(() => {})
     return () => ctl.abort()
   }, [node, fen, shown, practice])
+
+  // the plan for this opening (only while the Plan tab is open)
+  const planKey = `${color}|${shown.join(',')}`
+  const [planHit, setPlanHit] = useState<{ key: string; plan: OpeningPlan } | null>(null)
+  const plan = planHit?.key === planKey ? planHit.plan : null
+  useEffect(() => {
+    if (tab !== 'plan') return
+    const ctl = new AbortController()
+    const t = setTimeout(() => api.openingPlan(color, shown, ctl.signal)
+      .then((p) => setPlanHit({ key: planKey, plan: p })).catch(() => {}), 200)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [tab, planKey, color, shown])
 
   const play = useCallback((uci: string) => {
     setPath((p) => (p[cursor] === uci ? p : [...p.slice(0, cursor), uci]))
@@ -321,6 +333,7 @@ export function OpeningsPage() {
             <PanelSection className="py-1.5">
               <TabsList className="w-full">
                 <TabsTrigger value="moves" disabled={inPractice}>Moves</TabsTrigger>
+                <TabsTrigger value="plan" disabled={inPractice}>Plan</TabsTrigger>
                 <TabsTrigger value="practice">Practice</TabsTrigger>
               </TabsList>
             </PanelSection>
@@ -331,7 +344,7 @@ export function OpeningsPage() {
                 <BestMove why={why} yours={!!node?.your_turn} white={turn === 'white'} showUsual={source === 'mine'} onPlay={play}
                   onShow={(ucis) => { setPath([...path.slice(0, cursor), ...ucis]); setView(cursor + 2) }} />
                 <ToggleGroup value={[source]} onValueChange={(v) => v[0] && setSource(v[0] as MoveSource)} variant="outline" size="sm" className="w-full">
-                  {SOURCES.map((x) => <ToggleGroupItem key={x.id} value={x.id} className="flex-1">{x.label}</ToggleGroupItem>)}
+                  {SOURCES.map((x) => <ToggleGroupItem key={x.id} value={x.id} title={x.title} className="flex-1">{x.label}</ToggleGroupItem>)}
                 </ToggleGroup>
                 {node ? <RepertoireTable node={node} source={source} onPlay={play} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
                 {node && source === 'mine' && (
@@ -340,6 +353,13 @@ export function OpeningsPage() {
                       : 'You haven\'t reached this in your games.'}
                   </p>
                 )}
+              </PanelBody>
+            </TabsContent>
+
+            <TabsContent value="plan" className="flex min-h-0 flex-1 flex-col">
+              <PanelBody>
+                <PlanView plan={plan} color={color}
+                  onShow={(ucis, i) => { setPath([...path.slice(0, cursor), ...ucis]); setView(cursor + i + 1) }} />
               </PanelBody>
             </TabsContent>
 
@@ -454,6 +474,52 @@ function BestMove({ why, yours, white, showUsual, onPlay, onShow }: {
           <CheckCircle2 className="size-4 text-judge-best" /> <span>Your usual <b className="font-mono"><Fig san={why.usual.san} side={me} /></b> is fine too.</span>
         </div>
       )}
+    </div>
+  )
+}
+
+/** What each side aims for (written per opening), then how strong players usually go on from here. */
+function PlanView({ plan, color, onShow }: { plan: OpeningPlan | null; color: Side; onShow: (ucis: string[], i: number) => void }) {
+  if (!plan) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Plan…</div>
+  const them: Side = color === 'white' ? 'black' : 'white'
+  const ideas = (side: Side) => (side === 'white' ? plan.white : plan.black)
+  const yourMoves = plan.line.filter((s) => s.side === color)
+  const block = (side: Side, title: string) => ideas(side).length > 0 && (
+    <div className="space-y-1">
+      <div className="text-xs font-medium text-muted-foreground">{title}</div>
+      <ul className="list-disc space-y-1 pl-5 text-sm">{ideas(side).map((t, i) => <li key={i}><FigText text={t} side={side} /></li>)}</ul>
+    </div>
+  )
+  return (
+    <div className="space-y-4">
+      {plan.plan_for ? (
+        <>
+          {plan.plan_for !== plan.opening && <div className="text-sm font-medium">{plan.plan_for}</div>}
+          {block(color, `You (${color})`)}
+          {block(them, `They (${them})`)}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{plan.opening ? `No plan written for ${plan.opening} yet.` : 'No opening name here yet.'}</p>
+      )}
+      {plan.line.length > 0 && (
+        <div className="space-y-2 rounded-md bg-muted/40 p-3">
+          <div className="text-xs font-medium text-muted-foreground">Strong players usually go on</div>
+          <div className="flex flex-wrap gap-x-0.5 gap-y-1 font-mono text-sm">
+            {plan.line.map((s, i) => (
+              <button key={i} title="Show it on the board" onClick={() => onShow(plan.line.map((x) => x.uci), i)}
+                className="rounded px-1 hover:bg-accent">
+                {s.label && <span className="text-muted-foreground">{s.label}</span>}<Fig san={s.san} side={s.side} />
+              </button>
+            ))}
+          </div>
+          {yourMoves.length > 0 && (
+            <div className="text-sm"><span className="text-muted-foreground">Your moves: </span>
+              <span className="font-mono">{yourMoves.map((s, i) => <span key={i}>{i > 0 && <span className="text-muted-foreground"> · </span>}<Fig san={s.san} side={color} /></span>)}</span>
+            </div>
+          )}
+        </div>
+      )}
+      {!plan.elite_available && <p className="text-xs text-muted-foreground">Run <span className="font-mono">./athena elite</span> to add strong players' moves.</p>}
     </div>
   )
 }
