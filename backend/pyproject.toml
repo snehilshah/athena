@@ -5,6 +5,7 @@ description = "Local chess learning tool: engine-grounded explanations, game rev
 authors = [
     { name = "snehilshah", email = "snehilshah27@gmail.com" }
 ]
+license = "GPL-3.0-or-later"
 requires-python = ">=3.13"
 dependencies = [
     "chess>=1.11.2",

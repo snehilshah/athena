@@ -1,73 +1,135 @@
 # Athena
 
-A local chess-learning tool. It tells you *why* a move was good or bad, using only facts the engine and code can verify.
+A chess trainer that runs on your own computer. It reviews your chess.com games and tells you *why* a move was
+good or bad, using only facts the engine and the code can check. Nothing is guessed, and no AI writes the
+explanations.
 
-## Daily use
+![Openings page: the Caro-Kann plan for Black, and how strong players usually go on](docs/screenshot-openings.png)
 
+## What's inside
+
+- **Game review**: your chess.com games, move by move, judged in winning chances, with the reason behind each
+  turning point.
+- **Explore**: a free board. Play any move and get a live eval plus an explanation ("what if I had played this?").
+- **Openings**: your repertoire, built from your games.
+  - **Moves**: pick where the moves come from: the engine, masters, strong online players (Elite) or your own games.
+  - **Plan**: what each side aims for, and how strong players usually carry on.
+  - **Practice**: play the opening against Maia, a human-like opponent around your rating.
+- **Endgames**: classic positions (Lucena, Philidor, opposition…) against a perfect opponent, plus your own endgame
+  mistakes.
+- **Tactics**: puzzles made from your own mistakes, mixed with Lichess puzzles from the openings you play.
+
+## Setup
+
+You need: [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io/), [Stockfish](https://stockfishchess.org/),
+[lc0](https://lczero.org/) (for Maia), `zstd` and `aria2c`. With Homebrew:
+
+```sh
+brew install uv pnpm stockfish lc0 zstd aria2
 ```
-./athena serve                 # opens the web interface at http://127.0.0.1:8765
+
+Then:
+
+```sh
+git clone https://github.com/snehilshah/athena && cd athena
+./scripts/download.sh                                   # data files, about 1.8 GB (see below)
+pnpm --dir frontend install && pnpm --dir frontend build
 ```
 
-Sections: **Game review** (your chess.com games, explained move by move) and **Explore** (a free board:
-play any move, get a live eval and an explanation; "Try a different move here" in a review jumps to it), and
-**Openings** (your repertoire built from your games, compared with masters and the engine, plus practice against
-Maia, a human-like opponent at ~1100–1500).
+Put your chess.com username in `athena.toml` (`[player] chesscom_username`), and set the engine's threads and
+hash to suit your machine. Then:
 
-Optional: to see what players *at your rating* play in Openings, create a free Lichess token (no permissions
-needed) at https://lichess.org/account/oauth/token/create and put it in `athena.local.toml` (git-ignored):
+```sh
+./athena doctor   # checks the engine, data files and indexes
+./athena elite    # once: indexes the Lichess Elite games (~15 min) for the Elite moves and plans
+./athena serve    # opens http://127.0.0.1:8765
+```
+
+**Optional:** Lichess now asks for a login to show what players at a given rating play. Create a free token with no
+permissions at https://lichess.org/account/oauth/token/create and put it in `athena.local.toml` (git-ignored):
 
 ```toml
 [lichess]
 token = "lip_..."
 ```
 
-First time, or after UI changes: `pnpm --dir frontend install && pnpm --dir frontend build`.
+## Data
 
-### Command line (optional)
+`scripts/download.sh` fetches everything into `data/`, which is never committed. Big files stay compressed and
+are only read.
+
+| What | Size | Used for |
+|---|---|---|
+| [Syzygy tablebases](https://syzygy-tables.info/) (3-4-5 pieces) | ~940 MB | exact endgame results |
+| [Lichess Elite games](https://database.nikonoel.fr/) (6 months, zipped) | ~490 MB | Elite moves, opening plans |
+| [Lichess puzzles](https://database.lichess.org/#puzzles) | ~300 MB | Tactics |
+| [Maia](https://github.com/CSSLab/maia-chess) 1100–1900 | ~12 MB | human-like opponent |
+| [Opening names](https://github.com/lichess-org/chess-openings) | ~0.4 MB | naming positions |
+
+Masters games and cloud evals come from Lichess's free online explorer.
+
+## Command line
 
 ```
-./athena games            # your recent chess.com games, numbered
-./athena review 1         # review game #1: turning points + why
-./athena review 1 --all   # also every move with its judgement
-./athena review 1 --ply 17  # explain just one half-move (17 = White's 9th move)
-./athena review game.pgn  # any PGN file   (or `-` to paste a PGN, then Ctrl-D)
-./athena explain "<FEN>" Nf3   # explain one move in any position
-./athena doctor           # check engine, tablebases, data files
-./athena elite            # index the Lichess Elite zips in data/elite (once, ~15 min) for the Elite move list + plans
+./athena games              # your recent chess.com games, numbered
+./athena review 1           # review game #1: turning points + why
+./athena review 1 --all     # also every move with its judgement
+./athena review 1 --ply 17  # explain one half-move (17 = White's 9th move)
+./athena review game.pgn    # any PGN file (or `-` to paste one, then Ctrl-D)
+./athena explain "<FEN>" Nf3
+./athena doctor
+./athena elite
 ```
 
 ## How to read a review
 
-- **Winning chances (%)** replace raw eval. +4.5 → +3.8 is still ~85% winning, so it's not a mistake. +0.3 → -0.4 is a real drop.
-- **Judgements** come from the winning chances you give away (same scale as Lichess):
-  under 2% good, under 5% playable, 5–10% inaccuracy, 10–15% mistake, over 15% blunder.
-- **Only move**: every alternative was at least 15% worse. Finding these is how games are saved.
+- **Winning chances (%)** replace the raw eval. +4.5 → +3.8 is still ~85% winning, so it isn't a mistake.
+  +0.3 → -0.4 is a real drop.
+- **Judgements** come from the winning chances you give away (the same scale as Lichess): under 2% good, under 5%
+  playable, 5–10% inaccuracy, 10–15% mistake, over 15% blunder.
+- **Only move**: every other move was at least 15% worse.
 - **Reasons** are checked facts: the key capture, a fork or trapped piece, a king stuck in the centre,
-  pawn-structure damage, an exact tablebase result in endgames with 5 or fewer pieces.
-- **Eval moved after the best move**: the engine just sees more one move later. It was not your fault.
+  pawn-structure damage, an exact tablebase result with 5 pieces or fewer.
+
+## With an AI assistant (optional)
+
+`./athena mcp` is an MCP server, so Claude Code, Codex and others can read your games and ask Athena for checked
+engine facts instead of guessing. It talks to the running app on 127.0.0.1 only. For Claude Code, edit the path
+in `athena-mcp.json`, then:
+
+```sh
+claude --mcp-config athena-mcp.json
+```
+
+## Easy on your machine
+
+- **Engine:** Stockfish runs at low priority on 4 threads, with its hash in RAM (set in `athena.toml`).
+- **Disk writes:** the only writes go to `data/athena.db` (games and cached evals, a few KB per reviewed game) and
+  the small Elite index (~9 MB).
 
 ## Layout
 
 ```
-athena.toml          settings (username, engine threads/hash/work per position)
-data/                downloaded data + athena.db (games, cached evals). Not in git.
+athena.toml            settings: username, engine threads / hash / work per position
 backend/src/athena/
-  winprob.py         eval -> winning chances, judgements
-  engine.py          Stockfish wrapper with SQLite cache
-  features.py        static facts: material, hanging pieces, threats, forks, traps, pawns, king safety
-  explain.py         why a move was good/bad (compares before/after and the engine lines)
-  review.py          whole-game review, turning points
-  tablebase.py       exact endgame results (Syzygy, 5 pieces or fewer)
-  openings.py        opening names by position
-  chesscom.py        chess.com public API import
-  api.py             HTTP API for the web interface
-  cli.py             the `athena` command
-frontend/            React + shadcn/ui (Base UI) + Tailwind, themed from the Neovim cosmic-gleam colours
-  src/components/ui/ shadcn components (copied in, ours to modify: this grows into Athena's UI kit)
-  src/components/    Athena's screens: board, move list, explanation, win graph, summary
+  api.py               HTTP API for the web app
+  cli.py               the `athena` command
+  engine.py            Stockfish, cached in SQLite
+  winprob.py           eval -> winning chances, judgements
+  features.py          static facts: material, hanging pieces, threats, forks, traps, pawns, king safety
+  explain.py           why a move was good or bad
+  review.py            whole-game review, turning points
+  openings.py, repertoire.py, plans.py, explorer.py, elite.py, maia.py   the Openings page
+  endgames.py, tablebase.py                                                the Endgames page
+  tactics.py                                                               the Tactics page
+  chesscom.py          chess.com public API import
+  mcp_server.py        MCP server for AI assistants
+frontend/              React + Tailwind + shadcn/ui, chessground board, Gruvbox colours
+scripts/download.sh    fetches the data files
 ```
 
-## SSD notes
+## License
 
-Stockfish's hash lives in RAM (512 MB, set in `athena.toml`). Tablebases and game files are read-only.
-The only writes go to `data/athena.db`: a few KB per reviewed game, so a reviewed game re-opens instantly.
+GPL-3.0-or-later. See [LICENSE](LICENSE). The *figurine* piece set in `frontend/src/assets/pieces/figurine` is
+original artwork under the same license. Stockfish, Maia and the cburnett pieces are GPL, and the Lichess
+databases are CC0.

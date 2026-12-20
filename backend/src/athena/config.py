@@ -65,7 +65,9 @@ def settings() -> Settings:
     player = raw.get("player", {})
     engine = raw.get("engine", {})
     paths = raw.get("paths", {})
-    stockfish = os.path.expanduser(engine.get("path", "")) or shutil.which("stockfish") or "stockfish"
+    stockfish = os.path.expanduser(engine.get("path", ""))
+    if not stockfish or not Path(stockfish).exists():  # unset, or set for another machine: use the one on PATH
+        stockfish = shutil.which("stockfish") or "stockfish"
     return Settings(
         root=root,
         data_dir=(root / paths.get("data", "data")).resolve(),
